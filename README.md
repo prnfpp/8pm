@@ -4,7 +4,13 @@ Un personaggio in pixel art 8-bit che balla a tempo con la musica che senti nell
 
 Gira tutto nel browser: ascolta dal microfono, trova BPM e battito, riconosce build-up e drop e reagisce.
 
-## Come si prova
+## Online
+
+Il sito è pubblicato su GitHub Pages a ogni push su `main`: https://prnfpp.github.io/8pm/
+
+Pages serve in HTTPS, quindi il microfono funziona. Per attivarlo la prima volta: Settings → Pages → Source: **GitHub Actions**.
+
+## Come si prova in locale
 
 Serve un server locale, perché il microfono e l'AudioWorklet non funzionano aprendo il file direttamente:
 
