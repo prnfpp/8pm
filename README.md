@@ -1,6 +1,6 @@
-# 8PM — bit per minute
+# 8PM — the adventures of Otto
 
-Un personaggio in pixel art 8-bit che balla a tempo con la musica che senti nella stanza. È pensato come visual per il maxischermo di un DJ set o di un live.
+Un personaggio in pixel art 8-bit che balla a tempo con la musica che senti nella stanza. È pensato come visual per maxi schermi o proeizioni di un DJ set o di un live.
 
 Gira tutto nel browser: ascolta dal microfono, trova BPM e battito, riconosce build-up e drop e reagisce.
 
