@@ -20,7 +20,8 @@ registerProcessor('pg-bands', PGBands);`;
 
 const Ears = (() => {
   const N = 1400;              // 14 s di inviluppo a 100 Hz
-  const GATE = 0.004;          // sotto questo livello (dopo la sensibilità) è silenzio
+  const GATE = 0.004;          // sotto questo livello (dopo la sensibilità) è sempre silenzio
+  const QUIET = 0.15;          // ...e anche sotto il 15% (-16 dB) del livello della musica: il brusio della stanza non è musica
   const S = {
     running: false, mode: null, sens: 2, bpm: 0, locked: false, conf: 0, beat: 0, inBar: 0, bar: 0,
     genre: null, rms: 0, intensity: 0.5, eq: new Float32Array(16), repStreak: 0, rep: null, quietFor: 0,
@@ -42,7 +43,7 @@ const Ears = (() => {
   // anelli dell'inviluppo
   const tnov = new Float32Array(N), lowN = new Float32Array(N), snN = new Float32Array(N), midN = new Float32Array(N), hiN = new Float32Array(N);
   const eR = [0, 1, 2, 3, 4].map(() => new Float32Array(N)); const tR = new Float64Array(N);
-  let w = 0, filled = 0, hops = 0;
+  let w = 0, filled = 0, hops = 0, ref = 0, lvl = 0;   // ref: livello medio della musica (media lenta, ~20 s)
   const prevC = new Float32Array(5);
   const od = [0, 1, 2, 3, 4].map(() => ({ m: 0, v: 0.01, last: -1, hit: false }));
   const counts = { voc: 0, hat: 0, all: 0 }; const rates = { voc: 0, hat: 0, all: 0 };
@@ -54,7 +55,7 @@ const Ears = (() => {
   // caratteristiche per il genere
   const F = {};
   let pendDrop = null;
-  let loudTime = 0, songActive = false, genreLead = null, genreLeadSince = 0;
+  let loudTime = 0, musicRun = 0, songActive = false, genreLead = null, genreLeadSince = 0;
 
   function resetFeatures() { Object.assign(F, { sub: 0.35, high: 0.03, ff: 0.5, voc: 0.8, hatPB: 1, flat: 0.2, rate: 2, kickMax: 0.05 }); }
   resetFeatures();
@@ -68,13 +69,15 @@ const Ears = (() => {
 
   async function start(mode, demoName) {
     stop();
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const c = ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // se nel frattempo è partito un altro avvio (es. la cornice riprova dopo un tocco), questo si ferma qui
+    const live = () => { if (ctx !== c) { const e = new Error('avvio sostituito'); e.superseded = true; throw e; } };
     try {
       input = ctx.createGain(); input.gain.value = mode === 'mic' ? S.sens : 1;
       analyser = ctx.createAnalyser(); analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0.25;
       input.connect(analyser);
       const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
-      await ctx.audioWorklet.addModule(url);
+      await ctx.audioWorklet.addModule(url); live();
       node = new AudioWorkletNode(ctx, 'pg-bands', { numberOfInputs: 5, numberOfOutputs: 1, outputChannelCount: [1] });
       const mute = ctx.createGain(); mute.gain.value = 0; node.connect(mute).connect(ctx.destination);
       const mk = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
@@ -88,24 +91,26 @@ const Ears = (() => {
       for (let i = 0; i < fd.length; i++) { const f = i * binHz; eqMap[i] = (f < 40 || f > 12000) ? -1 : clamp(Math.floor(Math.log(f / 40) / Math.log(300) * 16), 0, 15); }
       flLo = Math.ceil(1000 / binHz); flHi = Math.floor(6000 / binHz);
       if (mode === 'mic') {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        if (ctx !== c) st.getTracks().forEach(t => t.stop());
+        live(); stream = st;
         ctx.createMediaStreamSource(stream).connect(input);     // mai verso le casse: niente larsen
       } else if (mode === 'element') {
         // un <video> o <audio> della pagina (scuola di ballo): si analizza e si sente dalle casse
         const src = ctx.createMediaElementSource(demoName);
         src.connect(input); src.connect(ctx.destination);
       } else demo = Demo.start(ctx, input, demoName);
-      if (ctx.state === 'suspended') await ctx.resume();
+      if (ctx.state === 'suspended') { await ctx.resume(); live(); }
       S.running = true; S.mode = mode; resetSong(); LOG.length = 0;
       emit('start', { mode, demo: demoName || null });
-    } catch (e) { stop(); throw e; }
+    } catch (e) { if (ctx === c) stop(); throw e; }
   }
 
   function stop() {
     if (demo) { demo.stop(); demo = null; }
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (ctx) { ctx.close().catch(() => {}); }
-    ctx = null; node = null; analyser = null; S.running = false; S.mode = null; resetSong();
+    ctx = null; node = null; analyser = null; S.running = false; S.mode = null; ref = 0; lvl = 0; resetSong();
   }
 
   function setSens(v) { S.sens = v; if (S.mode === 'mic' && input) input.gain.value = v; }
@@ -115,6 +120,12 @@ const Ears = (() => {
     hops++;
     S.rms = e[0];
     const loud = e[0] > GATE;
+    // "c'è musica": livello smussato (~0,2 s) sopra la soglia fissa e sopra il 15% del livello della musica.
+    // Il riferimento segue la musica mentre suona; nel silenzio scende piano (dimezza in ~3 minuti),
+    // così una canzone molto più bassa della precedente prima o poi torna a contare.
+    lvl += (e[0] - lvl) * 0.05;
+    const music = lvl > Math.max(GATE, QUIET * ref);
+    ref = music ? ref + (e[0] - ref) * 0.001 : ref * 0.99996;
     const nv = [0, 0, 0, 0, 0];
     for (let b = 0; b < 5; b++) { const c = Math.log1p(800 * e[b]); nv[b] = Math.max(0, c - prevC[b]); prevC[b] = c; }
     tnov[w] = nv[1] + 0.6 * nv[2] + 0.5 * nv[4];     // cassa + rullante + charleston, niente voce
@@ -124,12 +135,13 @@ const Ears = (() => {
     onsets(t, nv, loud);
     if (hops % 100 === 0) for (const k in counts) { rates[k] = lerp(rates[k], counts[k], 0.15); counts[k] = 0; }
 
-    if (loud) { loudTime += 0.01; S.quietFor = 0; if (loudTime > 1) songActive = true; }
+    if (music) { loudTime += 0.01; S.quietFor = 0; if (++musicRun > 100) songActive = true; }   // 1 s di fila: è partita
     else {
-      S.quietFor += 0.01;
-      if (S.quietFor > 2.5 && songActive) { songActive = false; resetSong(); emit('silence'); }
+      S.quietFor += 0.01; musicRun = 0;
+      // silenzio vero: 2,5 s; solo brusio sotto la musica: 8 s (un break molto piano non deve chiudere la canzone)
+      if (S.quietFor > (loud ? 8 : 2.5) && songActive) { songActive = false; resetSong(); emit('silence'); }
     }
-    if (loud && filled >= 400 && t - lastEst > 1) { lastEst = t; estimateTempo(t); }
+    if (music && songActive && filled >= 400 && t - lastEst > 1) { lastEst = t; estimateTempo(t); }
     if (S.locked) { if (hops % 5 === 0) trackPhase(t, false); clock(t); }
   }
 

@@ -8,12 +8,12 @@
 const Auto = {
   pref: 'auto',                 // auto | stage | adventure | clock (gli ultimi tre sono manuali)
   view: 'clock', since: 0, reason: 'standby',
-  loudAcc: 0, wakeT: 0, everLocked: false, lockT: 0, foundRiff: false, searchUntil: 0, coolUntil: 0,
+  loudAcc: 0, lockedT: 0, hold: false, lockT: 0, foundRiff: false, searchUntil: 0, coolUntil: 0,
 
   // soglie, in secondi
   WAKE: 3,          // suono quasi continuo per svegliarsi dall'orologio
   STANDBY: 20,      // silenzio prima di tornare all'orologio
-  NOT_MUSIC: 45,    // dopo il risveglio, se il ritmo non si aggancia mai era voce o rumore: si torna all'orologio
+  NOT_MUSIC: 30,    // 30 s senza un ritmo agganciato: era voce o rumore, si torna all'orologio
   PAUSE: 1,         // un buco di silenzio più lungo di così è una pausa
   STAGE_MAX: 60,    // palco al massimo 60 s di fila
   COOL: 20,         // poi almeno 20 s di avventura
@@ -52,15 +52,16 @@ const Auto = {
 
     if (this.view === 'clock') {
       this.loudAcc = S.quietFor === 0 ? this.loudAcc + dt : Math.max(0, this.loudAcc - 2 * dt);
-      if (this.loudAcc > this.WAKE) {
-        this.loudAcc = 0; this.wakeT = t; this.everLocked = S.locked; this.foundRiff = false;
+      // dopo un "non è musica" il solo rumore non basta più: serve un ritmo agganciato (o prima un silenzio)
+      if (this.loudAcc > this.WAKE && (!this.hold || S.locked)) {
+        this.loudAcc = 0; this.lockedT = t; this.hold = false; this.foundRiff = false;
         this.show('adventure', 'inizio musica');
       }
       return;
     }
     if (S.quietFor > this.STANDBY) return this.show('clock', 'silenzio');
-    if (S.locked) this.everLocked = true;
-    if (!this.everLocked && t - this.wakeT > this.NOT_MUSIC) return this.show('clock', 'non è musica');
+    if (S.locked) this.lockedT = t;
+    if (t - this.lockedT > this.NOT_MUSIC) { this.hold = true; return this.show('clock', 'non è musica'); }
 
     // palco al massimo 60 s di fila
     // (se è appena arrivato un drop si aspetta che finisca: tagliarlo a metà è il momento peggiore)
@@ -83,7 +84,7 @@ const Auto = {
   onTempo() { const t = this.now(); this.lockT = t; this.foundRiff = false; this.searchUntil = t + 8 * 4 * this.P(); },
   onGenre(first) { if (first) return; const t = this.now(); this.foundRiff = false; this.lockT = t; this.searchUntil = t + 15; },
   onRiff() { this.foundRiff = true; },
-  onSilence() { this.foundRiff = false; },
+  onSilence() { this.foundRiff = false; this.hold = false; },
   onDrop(src) {
     // il drop è il momento del palco: si entra subito, senza aspettare
     this.foundRiff = true; this.searchUntil = 0; this.coolUntil = 0;

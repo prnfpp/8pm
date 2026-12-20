@@ -58,10 +58,12 @@ I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e 
 - `js/demo.js`: brani demo sintetici.
 - `scuola.html`, `js/scuola.js`, `js/pose2otto.js`: scuola di ballo e traduzione dei punti del corpo nelle pose di Otto.
 - `tools/bench/`: banco di prova dell'analisi su brani veri annotati a mano.
+- `tools/test/`: test della regia automatica (`node --test tools/test/*.test.js`).
 
 ## Limiti noti
 
 - È provato su 1000 brani veri da 30 s (GTZAN, 10 generi, annotati a mano) e su 202 estratti house, techno e trance da 2 minuti (GiantSteps, BPM annotato a mano), con il banco di prova in `tools/bench`. Non ancora su un microfono in un locale vero. Su brani mai visti in allenamento: BPM giusto al 63% su GTZAN e al 93% su house e techno; "uno" della battuta giusto al 38-44% su GTZAN (a caso sarebbe 25%).
 - Sull'"uno" nella house i numeri sono incerti: non esistono brani house con l'"uno" annotato a mano, il riferimento è automatico. Il modello oggi fa poco meglio del caso.
 - Il demo sintetico "Rap 88" viene agganciato a 176, il doppio: sui brani hip hop veri invece il BPM è giusto nel 92% dei casi.
+- Torna all'orologio quando la musica finisce anche se la stanza non è muta: il brusio conta come silenzio se è almeno 16 dB sotto il livello della musica appena sentita (provato con rumore rosa a -20 dB dopo brani GTZAN). Un rumore più forte, a -17 dB o meno, tiene ancora sveglio Otto.
 - Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È tarato solo sul demo elettronico.

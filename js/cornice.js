@@ -7,10 +7,13 @@ if (/[?&]cornice\b/.test(location.search)) {
   const ov = $('overlay');
   ov.style.display = 'none';
   const tryStart = async () => {
-    await begin('mic');
+    // senza il flag di autoplay del kiosk il browser non rifiuta: lascia l'audio sospeso per sempre.
+    // Dopo 2 s senza ascolto si chiede il tocco, anche se l'avvio è ancora appeso.
+    await Promise.race([begin('mic'), new Promise(r => setTimeout(r, 2000))]);
     if (Ears.S.running) { ov.style.display = 'none'; return; }
     // senza permesso o senza gesto dell'utente: un tocco sullo schermo fa partire il microfono
-    ov.innerHTML = '<h2>8PM</h2><p>Tocca lo schermo per accendere l\'ascolto.</p>';
+    // (#err resta: begin() ci scrive l'errore del microfono)
+    ov.innerHTML = '<h2>8PM</h2><p>Tocca lo schermo per accendere l\'ascolto.</p><div id="err"></div>';
     ov.style.display = 'flex';
     ov.onclick = () => { ov.onclick = null; tryStart(); };
   };

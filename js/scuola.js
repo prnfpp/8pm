@@ -9,7 +9,8 @@ const otto = $('otto'), og = otto.getContext('2d'); og.imageSmoothingEnabled = f
 const look = randomLook();
 
 let landmarker = null, source = null, running = false;
-let frames = [], beats = [], recording = false, recFrames = [], recBeats = [];
+let frames = [], beats = [], recording = false, recFrames = [], recBeats = [], recFrom = 0, recStart = 0;
+const REC_MAX = 300;   // registrazione al massimo 5 minuti
 let bars = [], sel = null, offsetMs = 0, playing = null;
 const status = s => $('status').textContent = s;
 
@@ -76,18 +77,19 @@ function loop() {
       if (L) {
         const f = { t: Ears.vtime(), L: L.map(p => ({ x: p.x, y: p.y, v: p.visibility })) };
         frames.push(f); if (frames.length > 300) frames.shift();
-        if (recording) recFrames.push(f);
+        if (recording && f.t >= recFrom) recFrames.push(f);
         const pose = PoseMap.toOtto(f.L, PoseMap.calibrate(frames.slice(-90).map(x => x.L)));
         drawOtto(og, pose, 1); $('live').textContent = `braccia: ${pose.a.join(' / ')} · gambe: ${pose.l} · sicurezza ${Math.round(pose.conf * 100)}%`;
       }
     }
+    if (recording && Ears.vtime() - recStart > REC_MAX) stopRec();
     const S = Ears.S;
     $('bpm').textContent = S.locked ? `${Math.round(S.bpm)} BPM` : (S.running ? 'cerco il tempo…' : '');
     [...$('beat').children].forEach((el, i) => el.classList.toggle('on', S.locked && S.inBar === i));
   };
   requestAnimationFrame(step);
 }
-Ears.on('beat', d => { const b = { t: Ears.S.lastBeatT, inBar: d.inBar, P: Ears.S.P }; beats.push(b); if (beats.length > 64) beats.shift(); if (recording) recBeats.push(b); });
+Ears.on('beat', d => { const b = { t: Ears.S.lastBeatT, inBar: d.inBar, P: Ears.S.P }; beats.push(b); if (beats.length > 64) beats.shift(); if (recording && b.t >= recFrom) recBeats.push(b); });
 
 function drawSkeleton(L, v) {
   const w = skel.width = skel.clientWidth, h = skel.height = skel.clientHeight;
@@ -108,23 +110,36 @@ function drawOtto(g, pose, scale) {
 
 // ---------------------------------------------------------------- registrazione
 function startRec() {
-  recFrames = []; recBeats = []; recording = true;
+  recFrames = []; recBeats = []; recording = true; recStart = recFrom = Ears.vtime();
   $('btnRec').textContent = '■ FERMA'; $('result').style.display = 'none';
-  if (source === 'file') { const v = $('video'); v.currentTime = 0; v.play(); }
+  if (source === 'file') {
+    // si registra da dove è il video; solo se è finito si riparte da capo, e allora i primi 2,5 s
+    // non contano: l'analisi ha ancora il battito di prima del salto finché non si riallinea
+    const v = $('video');
+    if (v.ended) { v.currentTime = 0; recFrom += 2.5; }
+    v.play();
+  }
   status('Registro… balla!');
 }
 function stopRec() {
   recording = false; $('btnRec').textContent = '● REGISTRA';
   if (source === 'file') $('video').pause();
   if (recBeats.length < 8 || recFrames.length < 30) { status('Troppo poco: servono almeno due battute con il tempo agganciato. Riprova con la musica più forte o più lunga.'); return; }
-  status(`Registrate ${recFrames.length} pose e ${recBeats.length} battiti.`);
+  status(`Registrate ${recFrames.length} pose e ${recBeats.length} battiti${Ears.vtime() - recStart > REC_MAX ? " (fermata da sola dopo 5 minuti)" : ""}.`);
   build(); $('result').style.display = 'block';
 }
 
 // per ogni battuta (dall'"uno"), 8 pose a mezzo battito
 function build() {
   const calib = PoseMap.calibrate(recFrames.map(f => f.L));
-  const at = t => { let best = null, bd = 0.12; for (const f of recFrames) { const d = Math.abs(f.t - t); if (d < bd) { bd = d; best = f; } } return best; };
+  // posa più vicina a t (entro 0,12 s): le pose sono in ordine di tempo, ricerca binaria
+  const at = t => {
+    let lo = 0, hi = recFrames.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (recFrames[m].t < t) lo = m + 1; else hi = m; }
+    let best = null, bd = 0.12;
+    for (const f of [recFrames[lo - 1], recFrames[lo]]) if (f && Math.abs(f.t - t) < bd) { bd = Math.abs(f.t - t); best = f; }
+    return best;
+  };
   bars = [];
   for (let i = 0; i < recBeats.length; i++) {
     if (recBeats[i].inBar !== 0) continue;
