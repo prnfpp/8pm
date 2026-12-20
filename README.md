@@ -50,8 +50,10 @@ Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partir
 - `js/worlds.js`, `js/vehicles.js`, `js/events.js`: mondi, mezzi ed eventi.
 - `js/character.js`, `js/dances.js`: personaggio e mosse di ballo.
 - `js/demo.js`: brani demo sintetici.
+- `tools/bench/`: banco di prova dell'analisi su brani veri annotati a mano.
 
 ## Limiti noti
 
-- È tarato su demo sintetiche e non ancora su un microfono in un locale vero.
+- È provato su 1000 brani veri da 30 s (GTZAN, 10 generi) con il banco di prova in `tools/bench`, ma non ancora su un microfono in un locale vero. Su brani mai visti in allenamento: battiti giusti al 58%, BPM giusto al 60%, "uno" della battuta giusto al 40% (44% dopo 22 s; a caso sarebbe 25%, prima era 26%). Quando il BPM è giusto, l'"uno" è giusto nel 53-57% dei casi.
+- Mancano brani di house ed elettronica annotati: il genere più vicino nel banco di prova è la disco, che va meglio di tutti.
 - Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È tarato solo sul demo elettronico.

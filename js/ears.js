@@ -26,11 +26,13 @@ const Ears = (() => {
     genre: null, rms: 0, intensity: 0.5, eq: new Float32Array(16), repStreak: 0, rep: null, quietFor: 0,
     scores: null, feat: null, lastBeatT: 0, nextBeatT: 0, P: 0.5, building: false, breakdown: false, breakBeats: 0, breakStart: -1, refBass: 0,
   };
+  // parametri tarati sul banco di prova (tools/bench)
+  const TUNE = { center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5 };
   const LOG = [];
   const handlers = {};
   const on = (ev, fn) => (handlers[ev] = handlers[ev] || []).push(fn);
   function emit(ev, data) {
-    if (ev !== 'onset' && ev !== 'beat' && ev !== 'bar') LOG.push(Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(2) : 0, beat: S.beat, bar: S.bar }, data || {}));
+    if (ev !== 'onset' && ev !== 'beat' && ev !== 'bar' && ev !== 'rec') LOG.push(Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(2) : 0, beat: S.beat, bar: S.bar }, data || {}));
     if (LOG.length > 400) LOG.shift();
     (handlers[ev] || []).forEach(f => f(data || {}));
   }
@@ -47,7 +49,7 @@ const Ears = (() => {
   // tempo e orologio
   let cand = 0, candN = 0, disagree = 0, lastEst = 0, P = 0.5, next = 0, bigErr = 0, prevBeatT = 0;
   // battiti, battute
-  let beats = [], bars = [], curChroma = new Float32Array(12), barOffset = 0, barCand = 0, barCandN = 0;
+  let beats = [], bars = [], curChroma = new Float32Array(12), barOffset = 0;
   let simM = 0.5, simV = 0.03, lastChangeBar = -99, lastDropBeat = -999, lastSurgeBar = -99, lastReturnBar = -99, lastBuildBar = -99;
   // caratteristiche per il genere
   const F = {};
@@ -60,7 +62,7 @@ const Ears = (() => {
   function resetSong() {
     S.bpm = 0; S.locked = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
     cand = 0; candN = 0; disagree = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
-    simM = 0.5; simV = 0.03; barOffset = 0; barCandN = 0; prevBeatT = 0; resetFeatures();
+    simM = 0.5; simV = 0.03; barOffset = 0; downAcc = [0, 0, 0, 0]; prevBeatT = 0; resetFeatures();
     rates.voc = 0; rates.hat = 0; rates.all = 0;
   }
 
@@ -149,7 +151,7 @@ const Ears = (() => {
   }
 
   // ------------------------------------------------ tempo
-  const prior = b => Math.exp(-0.5 * Math.pow(Math.log2(b / 108) / 0.9, 2));
+  const prior = b => Math.exp(-0.5 * Math.pow(Math.log2(b / TUNE.center) / TUNE.width, 2));
   let lastAc = null;
   function estimateTempo(t) {
     const n = Math.min(filled, N);
@@ -159,7 +161,7 @@ const Ears = (() => {
     const maxL = 260, ac = new Float32Array(maxL + 2);
     for (let L = 18; L <= maxL; L++) { let s = 0; for (let i = L; i < n; i++) s += x[i] * x[i - L]; ac[L] = s / (n - L); }
     lastAc = ac;
-    const score = b => { const l = 6000 / b; return (aci(ac, l) + 0.5 * aci(ac, 2 * l)) * prior(b); };
+    const score = b => { const l = 6000 / b; return (aci(ac, l) + TUNE.h2 * aci(ac, 2 * l) + TUNE.h4 * aci(ac, 4 * l) + TUNE.hh * aci(ac, l / 2)) * prior(b); };
     let best = 0, bs = -1e9;
     for (let b = 58; b <= 190; b += 0.5) { const s = score(b); if (s > bs) { bs = s; best = b; } }
     const sl = score(best - 0.5), sr = score(best + 0.5), den = sl - 2 * bs + sr;
@@ -191,7 +193,7 @@ const Ears = (() => {
   function lock(b, t, relock) {
     S.bpm = b; S.locked = true; P = 60 / b; S.P = P; candN = 0; disagree = 0;
     trackPhase(t, true);
-    if (relock) { beats = []; bars = []; }
+    if (relock) { beats = []; bars = []; downAcc = [0, 0, 0, 0]; }
     emit(relock ? 'tempo' : 'lock', { bpm: Math.round(b) });
   }
 
@@ -249,6 +251,7 @@ const Ears = (() => {
     if (n) for (let b = 0; b < 5; b++) rec.E[b] /= n;
     rec.inBar = wrap(rec.idx - barOffset, 4);
     beats.push(rec); if (beats.length > 160) beats.shift();
+    if (handlers.rec) emit('rec', rec);     // solo per il banco di prova (tools/bench)
     // pausa dei bassi, battito per battito: gli ultimi 4 battiti hanno pochi bassi rispetto alle parti piene
     if (S.refBass > 0 && beats.length >= 4) {
       const l4 = beats.slice(-4), low = mean(l4.map(r => r.E[1])) < 0.35 * S.refBass;
@@ -266,21 +269,47 @@ const Ears = (() => {
     F.kickMax = Math.max(F.kickMax * 0.995, rec.kick);
     F.ff += ((rec.kick > 0.35 * F.kickMax ? 1 : 0) - F.ff) * 0.04;
     checkDrop(rec);
-    if (beats.length % 4 === 0) estimateDownbeat();
+    if (wrap(rec.idx, 4) === 0) estimateDownbeat();
     if (rec.inBar === 3 && beats.length >= 4) finishBar(beats.slice(-4));
   }
 
+  // ------------------------------------------------ "uno" della battuta
+  // Modello lineare appreso su circa 900 brani di GTZAN in 4/4 con l'"uno" annotato a mano (tools/bench).
+  // Per ognuno dei 4 modi di dividere in battute gli ultimi 16 battiti dà un punteggio guardando
+  // i 4 battiti di ogni battuta: cassa, rullante, energia per banda, cambi di accordo, attacchi dentro il battito.
+  // Prima si guardava solo la cassa sull'1 e sul 3, e con la cassa uguale su tutti i battiti era una moneta.
+  // I punteggi si accumulano battuta dopo battuta (con un po' di memoria corta): più ascolta, più è sicuro.
+  const DW = [0.19,-0.29,0.41,-0.05,-0.41,-0.3,-0.23,0.07,0.82,0.08,-0.17,0.25,0.21,-0.02,-0.13,0.07,0,-0.14,-0.06,-0.13,0.13,-0.12,-0.06,0.28,0.06,-0.05,-0.14,0.15,-0.2,-0.05,-0.11,-0.13,0.32,0.27,0.2,-0.55,0.49,-0.32,-0.03,-0.31,-0.03,0,0.13,-0.02,0.03,0.07,0.01,0.22,-0.07,0.03,-0.04,-0.15,-0.12,-0.12,-0.07,-0.17,0.02,-0.08,-0.05,0.18,-0.12,0.14,-0.41,0.07,-0.35,-0.22,0.05,0.12,-0.06,-0.08,-0.16,-0.07,0.04,0.05,0,-0.06,0.11,0.06,-0.07,0.03,0.16,0.15,0.13,0.29,-0.02,0.13,-0.24,-0.02,0.19,-0.08,0.53,0.73,-0.71,-0.49,0.15,-0.07,-0.07,0.17,0.06,0.05,0,0,-0.06,-0.06,-0.17,0.01,0.07,-0.05,0.01,0.08,0.09,-0.18];
+  const DNF = 28, DK = 16;
+  let downAcc = [0, 0, 0, 0];
+  const lg = v => Math.log(1e-6 + v);
+  function ccos(a, b) { let s = 0, x = 0, y = 0; for (let i = 0; i < 12; i++) { s += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return x > 0 && y > 0 ? s / Math.sqrt(x * y) : 1; }
+  function beatFeat(B, i) {
+    const r = B[i], p = B[i - 1], pp = B[i - 2], nx = B[i + 1], p2 = new Float32Array(12);
+    for (let k = 0; k < 12; k++) p2[k] = p.chroma[k] + pp.chroma[k];
+    const f = [lg(r.kick), lg(r.snare), lg(r.E[0]), lg(r.E[1]), lg(r.E[2]), lg(r.E[3]), lg(r.E[4]),
+      1 - ccos(r.chroma, p.chroma), 1 - ccos(r.chroma, p2), ccos(r.chroma, nx.chroma) - ccos(p.chroma, r.chroma),
+      lg(r.E[1]) - lg(p.E[1]), lg(r.E[0]) - lg(p.E[0])];
+    for (let k = 0; k < 16; k++) f.push(lg(r.fp[k]));
+    return f;
+  }
   function estimateDownbeat() {
-    const B = beats.slice(-32); if (B.length < 16) return;
-    let best = 0, bs = -1e9;
+    const n = beats.length; if (n < DK + 3) return;
+    const a = n - 1 - DK;                       // battiti a..n-2: l'ultimo serve solo come "dopo"
+    const X = []; for (let i = a; i < n - 1; i++) X.push(beatFeat(beats, i));
+    const m = new Float64Array(DNF), sd = new Float64Array(DNF);
+    for (const x of X) for (let k = 0; k < DNF; k++) m[k] += x[k] / X.length;
+    for (const x of X) for (let k = 0; k < DNF; k++) sd[k] += (x[k] - m[k]) ** 2 / X.length;
+    for (const x of X) for (let k = 0; k < DNF; k++) x[k] = (x[k] - m[k]) / (Math.sqrt(sd[k]) || 1);
     for (let o = 0; o < 4; o++) {
-      let s = 0;
-      for (const r of B) { const m = wrap(r.idx - o, 4); s += m === 0 ? r.kick : m === 2 ? 0.5 * r.kick : 0.6 * r.snare; }
-      if (s > bs) { bs = s; best = o; }
+      let z = 0, nb = 0;
+      for (let i = 0; i + 3 < X.length; i++) if (wrap(beats[a + i].idx - o, 4) === 0) {
+        nb++; for (let j = 0; j < 4; j++) for (let k = 0; k < DNF; k++) z += DW[j * DNF + k] * X[i + j][k];
+      }
+      downAcc[o] = downAcc[o] * TUNE.decay + (nb ? z / nb : 0);
     }
-    if (best === barOffset) { barCandN = 0; return; }
-    if (best === barCand) barCandN++; else { barCand = best; barCandN = 1; }
-    if (barCandN >= 3) { barOffset = best; barCandN = 0; }
+    let best = 0; for (let o = 1; o < 4; o++) if (downAcc[o] > downAcc[best]) best = o;
+    if (best !== barOffset && downAcc[best] - downAcc[barOffset] > TUNE.margin) barOffset = best;
   }
 
   // drop: dopo almeno 2 battute povere di bassi, i bassi tornano di colpo
@@ -405,6 +434,6 @@ const Ears = (() => {
   }
   function phase(t) { return S.locked ? clamp(1 - (next - t) / P, 0, 0.999) : 0; }
 
-  return { S, LOG, on, start, stop, setSens, tick, vtime, phase, scores, debug: () => ({ cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
+  return { S, LOG, TUNE, on, start, stop, setSens, tick, vtime, phase, scores, debug: () => ({ cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
 })();
 window.Ears = Ears;
