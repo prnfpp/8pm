@@ -89,3 +89,21 @@ function dancePose(routine, beats, totalBars) {
   if (p.y) p.y = p.y * Math.sin(Math.PI * ((beats * 2) % 1));
   return p;
 }
+
+// ---------------------------------------------------------------- passi imparati nella scuola di ballo (scuola.html)
+// Si caricano dal browser (localStorage) e, se c'è, dal file balli.json accanto alla pagina:
+// così si possono portare sulla cornice copiando il file esportato nella cartella del sito.
+function learnMoves(list) {
+  let n = 0;
+  for (const m of list || []) {
+    if (!m || typeof m.id !== 'string' || !Array.isArray(m.poses) || m.poses.length !== 8) continue;
+    MOVES[m.id] = m.poses.map(p => Object.assign({}, p));
+    const pool = POOLS[m.genre] || POOLS.pop;
+    if (!pool.includes(m.id)) pool.push(m.id);
+    n++;
+  }
+  return n;
+}
+function learnedMoves() { try { return JSON.parse(localStorage.getItem('otto.balli') || '[]'); } catch (e) { return []; } }
+learnMoves(learnedMoves());
+if (typeof fetch === 'function' && location.protocol !== 'file:') fetch('balli.json').then(r => r.ok ? r.json() : null).then(j => j && learnMoves(j)).catch(() => {});

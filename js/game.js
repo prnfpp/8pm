@@ -419,6 +419,7 @@ async function begin(mode, demo) {
     Clock.fNext = 0; Director.init();
     setStatus(mode === 'mic' ? 'In ascolto: fai partire la musica vicino al computer…' : `Demo: ${Demo.TRACKS[demo].name} BPM.`);
   } catch (e) {
+    if (e.superseded) return;
     $('err').textContent = mode === 'mic' ? `Non riesco ad accedere al microfono (${e.name || e}). Controlla i permessi del browser e riprova.` : `Errore audio: ${e.message || e}`;
   }
 }

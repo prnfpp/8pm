@@ -20,6 +20,12 @@ python3 -m http.server 8765
 
 Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partire la musica dalle casse. Ci sono anche quattro brani demo sintetici: elettronica, rap boom bap, trap e ballata.
 
+## Scuola di ballo
+
+`scuola.html` insegna a Otto i tuoi balli. Balli davanti alla webcam (con la musica dalle casse) o carichi un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
+
+I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e mettilo nella cartella del sito al posto di quello vuoto. La scuola ha bisogno di internet per scaricare MediaPipe; 8PM no.
+
 ## Modalità
 
 - **Auto** (predefinita): orologio in silenzio, avventura quando Otto sta capendo la musica (inizio, cambio di canzone o tempo, pause, ricerca di riff e drop), palco nel resto del tempo, al massimo 60 s di fila.
@@ -50,8 +56,14 @@ Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partir
 - `js/worlds.js`, `js/vehicles.js`, `js/events.js`: mondi, mezzi ed eventi.
 - `js/character.js`, `js/dances.js`: personaggio e mosse di ballo.
 - `js/demo.js`: brani demo sintetici.
+- `scuola.html`, `js/scuola.js`, `js/pose2otto.js`: scuola di ballo e traduzione dei punti del corpo nelle pose di Otto.
+- `tools/bench/`: banco di prova dell'analisi su brani veri annotati a mano.
+- `tools/test/`: test della regia automatica (`node --test tools/test/*.test.js`).
 
 ## Limiti noti
 
-- È tarato su demo sintetiche e non ancora su un microfono in un locale vero.
+- È provato su 1000 brani veri da 30 s (GTZAN, 10 generi, annotati a mano) e su 202 estratti house, techno e trance da 2 minuti (GiantSteps, BPM annotato a mano), con il banco di prova in `tools/bench`. Non ancora su un microfono in un locale vero. Su brani mai visti in allenamento: BPM giusto al 63% su GTZAN e al 93% su house e techno; "uno" della battuta giusto al 38-44% su GTZAN (a caso sarebbe 25%).
+- Sull'"uno" nella house i numeri sono incerti: non esistono brani house con l'"uno" annotato a mano, il riferimento è automatico. Il modello oggi fa poco meglio del caso.
+- Il demo sintetico "Rap 88" viene agganciato a 176, il doppio: sui brani hip hop veri invece il BPM è giusto nel 92% dei casi.
+- Torna all'orologio quando la musica finisce anche se la stanza non è muta: il brusio conta come silenzio se è almeno 16 dB sotto il livello della musica appena sentita (provato con rumore rosa a -20 dB dopo brani GTZAN). Un rumore più forte, a -17 dB o meno, tiene ancora sveglio Otto.
 - Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È tarato solo sul demo elettronico.
