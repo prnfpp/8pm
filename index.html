@@ -53,6 +53,12 @@
   #wrap:fullscreen canvas { object-fit:contain; }
   #wrap:fullscreen #banner b { font-size:9vw; }
   #wrap:fullscreen #banner span { font-size:2.6vw; }
+  /* ?cornice: solo lo schermo, per la cornice appesa al muro o sul banco del DJ */
+  body.cornice { padding:0; gap:0; overflow:hidden; cursor:none; background:#000; }
+  body.cornice > :not(#wrap) { display:none !important; }
+  body.cornice #wrap { width:100vw; height:100vh; border:0; aspect-ratio:auto; }
+  body.cornice canvas { object-fit:contain; }
+  body.cornice #overlay { background:rgba(0,0,0,.55); cursor:pointer; }
   @media (max-width:700px){ #hud { grid-template-columns:repeat(2,1fr); } }
 </style>
 </head>
@@ -84,7 +90,7 @@
   <div class="stat"><span class="lbl">MICROFONO</span><span class="meter"><i id="lvl"></i></span></div>
 </div>
 <div id="controls">
-  <button id="btnMode" class="small">MODALITÀ: PALCO</button>
+  <button id="btnMode" class="small">AUTO: OROLOGIO</button>
   <button id="btnFull" class="secondary small">⛶ SCHERMO INTERO</button>
   <button id="btnDrop" class="secondary small">DROP!</button>
   <button id="btnNew" class="secondary small">NUOVO PERSONAGGIO</button>
@@ -95,18 +101,21 @@
 </div>
 <div id="status">Premi “Avvia microfono” e fai partire la musica.</div>
 <pre id="dbg"></pre>
-<p class="hint">Tasti: <b>P</b> palco/avventura · <b>F</b> schermo intero · <b>Invio</b> drop manuale · <b>spazio</b> balla · <b>N</b> nuovo personaggio · <b>V</b> cambia mondo · <b>D</b> dati di analisi. Se la barra del microfono resta bassa, alza la sensibilità. Con le cuffie il microfono non sente la musica: usa le casse.</p>
+<p class="hint">Tasti: <b>P</b> auto / palco / avventura / orologio · <b>F</b> schermo intero · <b>Invio</b> drop manuale · <b>spazio</b> balla · <b>N</b> nuovo personaggio · <b>V</b> cambia mondo · <b>D</b> dati di analisi. Se la barra del microfono resta bassa, alza la sensibilità. Con le cuffie il microfono non sente la musica: usa le casse.</p>
 
-<script src="js/util.js?v=13"></script>
-<script src="js/demo.js?v=13"></script>
-<script src="js/ears.js?v=13"></script>
-<script src="js/character.js?v=13"></script>
-<script src="js/dances.js?v=13"></script>
-<script src="js/worlds.js?v=13"></script>
-<script src="js/events.js?v=13"></script>
-<script src="js/vehicles.js?v=13"></script>
-<script src="js/director.js?v=13"></script>
-<script src="js/stage.js?v=13"></script>
-<script src="js/game.js?v=13"></script>
+<script src="js/util.js?v=14"></script>
+<script src="js/demo.js?v=14"></script>
+<script src="js/ears.js?v=14"></script>
+<script src="js/character.js?v=14"></script>
+<script src="js/dances.js?v=14"></script>
+<script src="js/worlds.js?v=14"></script>
+<script src="js/events.js?v=14"></script>
+<script src="js/vehicles.js?v=14"></script>
+<script src="js/director.js?v=14"></script>
+<script src="js/stage.js?v=14"></script>
+<script src="js/hourglass.js?v=14"></script>
+<script src="js/game.js?v=14"></script>
+<script src="js/auto.js?v=14"></script>
+<script src="js/cornice.js?v=14"></script>
 </body>
 </html>

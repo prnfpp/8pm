@@ -433,10 +433,9 @@ function setMode(stage) {
   Stage.on = stage;
   Director.trans = null; Director.dance = null; Director.pending = null; Game.endDance(); Game.endArrive(); Game.scene = 'world'; Game.tinfo = null; Game.charge = 0;
   if (!stage) Director.startAct('stroll');
-  $('btnMode').textContent = stage ? 'MODALITÀ: PALCO' : 'MODALITÀ: AVVENTURA';
   document.body.classList.toggle('stage', stage);
 }
-$('btnMode').onclick = () => setMode(!Stage.on);
+$('btnMode').onclick = () => Auto.cycle();
 $('btnFull').onclick = () => { const w = $('wrap'); if (document.fullscreenElement) document.exitFullscreen(); else (w.requestFullscreen || w.webkitRequestFullscreen).call(w); };
 setMode(true);
 $('sens').oninput = e => Ears.setSens(+e.target.value);
@@ -457,9 +456,15 @@ Director.init();
 function frame() {
   requestAnimationFrame(frame);   // prima di tutto: un errore di disegno non deve fermare il gioco
   const t = Ears.vtime(); const dt = clamp(t - lastT, 0, 0.05); lastT = t;
-  try { Ears.tick(); Clock.update(t); Game.update(t, dt); Game.render(t); updateDom(t); }
+  if (typeof Auto === 'undefined') return;
+  try {
+    Ears.tick(); Auto.tick(dt);
+    if (Auto.view === 'clock') { Hourglass.update(dt); Hourglass.render(g); }
+    else { Clock.update(t); Game.update(t, dt); Game.render(t); }
+    updateDom(t);
+  }
   catch (e) {
-    if (!frame.err) { frame.err = true; console.error(e); setStatus(`Errore (${Director.world}, ${Stage.on ? 'palco' : 'avventura'}): ${e.message}. Mandamelo!`); }
+    if (!frame.err) { frame.err = true; console.error(e); setStatus(`Errore (${Auto.view}, ${Director.world}): ${e.message}. Mandamelo!`); }
     // per non restare bloccati: si chiude il viaggio o il balletto in corso
     Director.trans = null; Director.dance = null; Game.endDance(); Game.endArrive(); Game.scene = 'world'; Game.tinfo = null;
   }
