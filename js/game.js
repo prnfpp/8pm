@@ -21,7 +21,7 @@ const Clock = {
     while (t >= this.fNext) { this.fNext += this.fP; this.fBeat++; beatAny(this.fBeat % 4); }
   },
 };
-function beatAny(inBar) { if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
+function beatAny(inBar) { Stage.track(inBar); if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
 
 // ---------------------------------------------------------------- stato del gioco
 const Game = {
@@ -228,7 +228,7 @@ const Game = {
     if (Stage.on) Stage.render(t, ph);
     else if (this.scene === 'travel' && this.tinfo) this.renderTravel(t, ph); else this.renderWorld(t, ph);
     g.restore();
-    if (!Stage.on) this.renderHud(ph);
+    if (!Stage.on) { this.renderHud(ph); Stage.drawCount(); }
     if (this.flash > 0) rect(g, 0, 0, W, H, `rgba(255,255,255,${this.flash * 0.6})`);
     if (this.wipe > 0) rect(g, 0, 0, W, H, `rgba(0,0,0,${this.wipe})`);
   },
@@ -371,7 +371,7 @@ window.Game = Game;
 Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBar); });
 Ears.on('riff', d => Director.requestDance('riff', d.bars));
 Ears.on('return', d => Director.requestDance('return', d.bars));
-Ears.on('drop', d => { if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
+Ears.on('drop', d => { Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
 Ears.on('surge', d => Stage.on ? Stage.surge() : Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => Game.buildup());
 Ears.on('silence', () => Director.onSilence());
@@ -433,10 +433,9 @@ function setMode(stage) {
   Stage.on = stage;
   Director.trans = null; Director.dance = null; Director.pending = null; Game.endDance(); Game.endArrive(); Game.scene = 'world'; Game.tinfo = null; Game.charge = 0;
   if (!stage) Director.startAct('stroll');
-  $('btnMode').textContent = stage ? 'MODALITÀ: PALCO' : 'MODALITÀ: AVVENTURA';
   document.body.classList.toggle('stage', stage);
 }
-$('btnMode').onclick = () => setMode(!Stage.on);
+$('btnMode').onclick = () => Auto.cycle();
 $('btnFull').onclick = () => { const w = $('wrap'); if (document.fullscreenElement) document.exitFullscreen(); else (w.requestFullscreen || w.webkitRequestFullscreen).call(w); };
 setMode(true);
 $('sens').oninput = e => Ears.setSens(+e.target.value);
@@ -457,9 +456,15 @@ Director.init();
 function frame() {
   requestAnimationFrame(frame);   // prima di tutto: un errore di disegno non deve fermare il gioco
   const t = Ears.vtime(); const dt = clamp(t - lastT, 0, 0.05); lastT = t;
-  try { Ears.tick(); Clock.update(t); Game.update(t, dt); Game.render(t); updateDom(t); }
+  if (typeof Auto === 'undefined') return;
+  try {
+    Ears.tick(); Auto.tick(dt);
+    if (Auto.view === 'clock') { Hourglass.update(dt); Hourglass.render(g); }
+    else { Clock.update(t); Game.update(t, dt); Game.render(t); }
+    updateDom(t);
+  }
   catch (e) {
-    if (!frame.err) { frame.err = true; console.error(e); setStatus(`Errore (${Director.world}, ${Stage.on ? 'palco' : 'avventura'}): ${e.message}. Mandamelo!`); }
+    if (!frame.err) { frame.err = true; console.error(e); setStatus(`Errore (${Auto.view}, ${Director.world}): ${e.message}. Mandamelo!`); }
     // per non restare bloccati: si chiude il viaggio o il balletto in corso
     Director.trans = null; Director.dance = null; Game.endDance(); Game.endArrive(); Game.scene = 'world'; Game.tinfo = null;
   }
