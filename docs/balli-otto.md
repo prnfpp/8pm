@@ -139,16 +139,18 @@ Le pose nuove, in ordine di quanti generi sbloccano:
 | Braccio piegato a gomito | Techno, hip hop |
 | Mani a cuore, corna, bacchetta | Trance, rock, classica |
 
-## Come lo imparerebbe Otto
+## Come lo impara Otto: la scuola di ballo
+
+È in `scuola.html`. Funziona così:
 
 1. **Scuola di ballo**: registri o carichi un video, lo strumento trova i punti del corpo e li aggancia ai battiti.
 2. **Ogni mezzo battito**: la posa del corpo viene tradotta nella posa di Otto più vicina tra quelle disegnate.
-3. **Pose nuove**: se una tua posa ricorre ma non somiglia a nessuna posa di Otto, lo strumento la segnala come candidata da disegnare.
-4. **Passo nuovo**: la sequenza di 8 pose diventa un passo, salvato con il suo genere e il suo `groove`, e Otto lo aggiunge ai suoi balli.
+3. **Sicurezza**: i riquadri più scuri sono le pose che somigliano poco a quelle di Otto. Se ricorrono spesso sono candidate da disegnare (oggi lo strumento le segnala ma non le disegna).
+4. **Passo nuovo**: ogni battuta tenuta diventa un passo di 8 pose, salvato con il suo genere, e Otto lo aggiunge ai suoi balli. Prima di salvare si possono correggere le pose una per una e spostare il tempo di ±250 ms.
 
 ## Ordine consigliato
 
 1. Il campo `groove`: costa poco e cambia molto, perché i balli di oggi diventano subito reggae, hip hop o drum and bass.
 2. Le prime 3 pose nuove della tabella (busto, ginocchia, gambe e busto separati): sbloccano house, techno e reggae.
 3. I generi mancanti nella regia: house, techno, trance, reggae, latino.
-4. La scuola di ballo, che a quel punto trova abbastanza pose di Otto per tradurre le tue.
+4. Con più pose disegnate, la scuola di ballo traduce meglio le tue: oggi molte pose reali finiscono sulla posa di Otto "più vicina", che a volte è lontana.

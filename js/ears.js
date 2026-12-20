@@ -90,6 +90,10 @@ const Ears = (() => {
       if (mode === 'mic') {
         stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
         ctx.createMediaStreamSource(stream).connect(input);     // mai verso le casse: niente larsen
+      } else if (mode === 'element') {
+        // un <video> o <audio> della pagina (scuola di ballo): si analizza e si sente dalle casse
+        const src = ctx.createMediaElementSource(demoName);
+        src.connect(input); src.connect(ctx.destination);
       } else demo = Demo.start(ctx, input, demoName);
       if (ctx.state === 'suspended') await ctx.resume();
       S.running = true; S.mode = mode; resetSong(); LOG.length = 0;

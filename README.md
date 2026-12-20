@@ -20,6 +20,12 @@ python3 -m http.server 8765
 
 Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partire la musica dalle casse. Ci sono anche quattro brani demo sintetici: elettronica, rap boom bap, trap e ballata.
 
+## Scuola di ballo
+
+`scuola.html` insegna a Otto i tuoi balli. Balli davanti alla webcam (con la musica dalle casse) o carichi un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
+
+I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e mettilo nella cartella del sito al posto di quello vuoto. La scuola ha bisogno di internet per scaricare MediaPipe; 8PM no.
+
 ## Modalità
 
 - **Auto** (predefinita): orologio in silenzio, avventura quando Otto sta capendo la musica (inizio, cambio di canzone o tempo, pause, ricerca di riff e drop), palco nel resto del tempo, al massimo 60 s di fila.
@@ -50,6 +56,7 @@ Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partir
 - `js/worlds.js`, `js/vehicles.js`, `js/events.js`: mondi, mezzi ed eventi.
 - `js/character.js`, `js/dances.js`: personaggio e mosse di ballo.
 - `js/demo.js`: brani demo sintetici.
+- `scuola.html`, `js/scuola.js`, `js/pose2otto.js`: scuola di ballo e traduzione dei punti del corpo nelle pose di Otto.
 - `tools/bench/`: banco di prova dell'analisi su brani veri annotati a mano.
 
 ## Limiti noti

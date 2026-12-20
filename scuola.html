@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8PM — scuola di ballo di Otto</title>
+<style>
+  :root { --bg:#0d0b1a; --fg:#f4f0e6; --accent:#ffcc3d; --dim:#8a85a3; --panel:#1a1630; --line:#2a2545; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace; }
+  body { padding:16px; display:flex; flex-direction:column; gap:14px; align-items:center; }
+  main { width:min(100%, 1100px); display:flex; flex-direction:column; gap:14px; }
+  h1 { margin:0; font-size:18px; letter-spacing:4px; color:var(--accent); text-shadow:3px 3px 0 #7a1f3d; }
+  h2 { margin:0 0 8px; font-size:14px; letter-spacing:2px; color:var(--accent); }
+  p { margin:0; line-height:1.5; font-size:13px; color:#d9d3ee; }
+  a { color:var(--accent); }
+  .panel { background:var(--panel); border:2px solid var(--line); padding:12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button, select, input[type=text] { font:inherit; font-size:13px; }
+  button { font-weight:700; padding:8px 12px; background:var(--accent); color:#1a1430; border:0; box-shadow:3px 3px 0 #7a4f00; cursor:pointer; }
+  button.secondary { background:#3b3561; color:var(--fg); box-shadow:3px 3px 0 #15122a; }
+  button:disabled { opacity:.4; cursor:default; }
+  button.rec { background:#ff4a4a; color:#fff; box-shadow:3px 3px 0 #7a1f1f; }
+  select, input[type=text] { background:#0d0b1a; color:var(--fg); border:2px solid var(--line); padding:5px 6px; }
+  label { font-size:12px; color:var(--dim); display:flex; gap:6px; align-items:center; }
+  #stage { display:grid; grid-template-columns: 2fr 1fr; gap:14px; }
+  #view { position:relative; background:#000; aspect-ratio:16/9; overflow:hidden; }
+  #view video, #view canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  #view video.mirror, #view canvas.mirror { transform:scaleX(-1); }
+  #otto { width:100%; aspect-ratio:1; image-rendering:pixelated; background:#120c1f; display:block; }
+  #status { font-size:13px; min-height:1.4em; }
+  #beat { display:inline-flex; gap:4px; vertical-align:middle; }
+  #beat i { width:10px; height:10px; background:#3b3561; display:inline-block; }
+  #beat i.on { background:var(--accent); }
+  #bars { display:flex; flex-direction:column; gap:8px; }
+  .bar { display:flex; gap:6px; align-items:center; padding:6px; border:2px solid var(--line); }
+  .bar.off { opacity:.35; }
+  .bar .num { width:56px; font-size:12px; color:var(--dim); }
+  .cell { width:66px; height:72px; image-rendering:pixelated; background:#120c1f; border:2px solid transparent; cursor:pointer; }
+  .cell.sel { border-color:var(--accent); }
+  .cell.low { background:#2a1430; }
+  #editor { display:none; }
+  #editor .row label { min-width:150px; }
+  #saved li { font-size:13px; margin:4px 0; display:flex; gap:8px; align-items:center; }
+  #saved ul { margin:0; padding-left:18px; }
+  .hint { font-size:12px; color:var(--dim); }
+  @media (max-width:800px) { #stage { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between">
+    <h1>SCUOLA DI BALLO DI OTTO</h1>
+    <a href="index.html">← torna a 8PM</a>
+  </div>
+
+  <div class="panel">
+    <p>Balla davanti alla webcam o carica un video: lo strumento trova i punti del corpo, li aggancia ai battiti della musica e li traduce nelle pose di Otto, mezzo battito per mezzo battito. Poi puoi ritoccare pose e tempo e insegnare a Otto le battute che ti piacciono.</p>
+    <p class="hint" style="margin-top:6px">Consigli: corpo intero nell'inquadratura, camera ferma, una persona sola, musica con un battito chiaro. Fai partire la musica qualche secondo prima di ballare: servono circa 7 secondi per agganciare il tempo. Dal vivo la musica deve uscire dalle casse, così il microfono la sente.</p>
+  </div>
+
+  <div class="panel row">
+    <label class="secondary" style="cursor:pointer"><button class="secondary" id="btnFile">CARICA VIDEO</button><input type="file" id="file" accept="video/*" hidden></label>
+    <button class="secondary" id="btnCam">WEBCAM DAL VIVO</button>
+    <button class="rec" id="btnRec" disabled>● REGISTRA</button>
+    <span id="status">Scegli un video o la webcam.</span>
+    <span id="beat"><i></i><i></i><i></i><i></i></span>
+    <span id="bpm" class="hint"></span>
+  </div>
+
+  <div id="stage">
+    <div id="view" class="panel" style="padding:0"><video id="video" playsinline></video><canvas id="skel"></canvas></div>
+    <div class="panel"><h2>OTTO TI COPIA</h2><canvas id="otto" width="66" height="66"></canvas><p class="hint" id="live">La posa di Otto segue la tua in tempo reale.</p></div>
+  </div>
+
+  <div class="panel" id="result" style="display:none">
+    <h2>LE TUE BATTUTE</h2>
+    <p class="hint">Ogni riga è una battuta, ogni riquadro mezzo battito. Clicca un riquadro per correggerlo, clicca il numero della battuta per escluderla. I riquadri più scuri sono quelli in cui lo strumento è meno sicuro.</p>
+    <div class="row" style="margin:10px 0">
+      <label>Sposta il tempo <input type="range" id="offset" min="-250" max="250" step="10" value="0"> <span id="offsetVal">0 ms</span></label>
+      <button class="secondary" id="btnPlay">▶ ANTEPRIMA</button>
+    </div>
+    <div id="bars"></div>
+    <div class="panel" id="editor" style="margin-top:10px">
+      <h2 id="edTitle">POSA</h2>
+      <div class="row"><label>Braccio dietro <select id="edA0"></select></label><label>Braccio davanti <select id="edA1"></select></label></div>
+      <div class="row"><label>Gambe <select id="edL"></select></label><label>Busto giù <select id="edDy"><option>0</option><option>1</option><option>2</option><option>3</option></select></label></div>
+      <div class="row"><label>Testa <select id="edH"><option value="">dritta</option><option value="tilt">inclinata</option><option value="down">giù</option><option value="up">su</option><option value="nod">cenno</option></select></label>
+        <label>Girato <input type="checkbox" id="edF"></label><label>Saltello <select id="edY"><option>0</option><option>2</option><option>4</option><option>6</option><option>9</option></select></label>
+        <label>Spostamento <select id="edSx"><option>-5</option><option>-3</option><option>-1</option><option selected>0</option><option>1</option><option>3</option><option>5</option></select></label></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label>Nome <input type="text" id="name" placeholder="il mio passo" maxlength="30"></label>
+      <label>Genere <select id="genre"><option value="elettronica">Elettronica / house</option><option value="hiphop">Hip hop</option><option value="rock">Rock</option><option value="funk">Funk / disco</option><option value="pop" selected>Pop</option><option value="chill">Lenta</option></select></label>
+      <button id="btnSave">INSEGNA A OTTO</button>
+    </div>
+  </div>
+
+  <div class="panel" id="saved">
+    <h2>PASSI CHE OTTO HA IMPARATO</h2>
+    <ul id="savedList"></ul>
+    <div class="row" style="margin-top:8px">
+      <button class="secondary" id="btnExport">ESPORTA balli.json</button>
+      <label><button class="secondary" id="btnImport">IMPORTA</button><input type="file" id="importFile" accept=".json,application/json" hidden></label>
+    </div>
+    <p class="hint" style="margin-top:6px">I passi restano in questo browser. Per portarli sulla cornice esporta <b>balli.json</b> e copialo nella cartella del sito della cornice: 8PM lo carica da solo.</p>
+  </div>
+</main>
+
+<script src="js/util.js?v=19"></script>
+<script src="js/demo.js?v=19"></script>
+<script src="js/ears.js?v=19"></script>
+<script src="js/character.js?v=19"></script>
+<script src="js/dances.js?v=19"></script>
+<script src="js/pose2otto.js?v=19"></script>
+<script type="module" src="js/scuola.js?v=19"></script>
+</body>
+</html>
