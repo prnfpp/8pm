@@ -7,6 +7,8 @@ Fa girare `js/ears.js` (lo stesso file della pagina, senza modifiche) su brani v
 - **Audio**: GTZAN, 1000 brani da 30 s in 10 generi (blues, classica, country, disco, hip hop, jazz, metal, pop, reggae, rock). Su Hugging Face: `marsyas/gtzan`, file `data/genres.tar.gz`.
 - **Annotazioni**: battiti e posizione nella battuta, dal repository GitHub `TempoBeatDownbeat/gtzan_tempo_beat` (cartella `beats/`, file `gtzan_<genere>_000NN.beats`).
 
+- **House, techno, trance**: GiantSteps Tempo, 664 estratti da 2 minuti di Beatport con il BPM annotato a mano (repository GitHub `GiantSteps/giantsteps-tempo-dataset`; gli mp3 si scaricano con il suo `audio_dl.sh`). I battiti e l'"uno" **non** sono annotati a mano: `riferimento_madmom.py` li calcola con madmom e tiene solo i brani dove il suo BPM coincide con quello umano (202 su 216). È un riferimento automatico: per l'"uno" sulla house i numeri vanno presi con cautela.
+
 I dati non sono nel repository: vanno scaricati in una cartella con questa forma.
 
 ```
@@ -55,3 +57,28 @@ node tools/bench/train.js /tmp/recs.json /tmp/pesi.json
 ```
 
 Con `SPLIT=pari` allena solo sui brani pari, per misurare poi sui dispari. Senza, allena su tutto: è la versione nella pagina.
+
+## La scelta del BPM
+
+`collect_tempo.js` salva le autocorrelazioni usate per stimare il tempo, con il BPM vero; `train_tempo.js` allena i pesi `TEMPO_W` di `js/ears.js`.
+
+```bash
+node tools/bench/collect_tempo.js /tmp/tempo.json lista.tsv
+```
+
+```bash
+ESCLUDI=escludi.txt SPLIT=pari node tools/bench/train_tempo.js /tmp/tempo.json /tmp/pesi_tempo.json
+```
+
+`lista.tsv` ha una riga per brano: percorso del wav, tab, BPM vero. `escludi.txt` elenca i brani GiantSteps di drum and bass, dubstep, breaks, glitch hop, hardcore, psytrance, chill-out, hip hop, reggae-dub e dj-tools: lì il BPM annotato segue convenzioni opposte (174 contro 87, 140 contro 70) e confonde il modello. Allenare su tutti i dati senza `SPLIT=pari` oggi non converge bene: nella pagina ci sono i pesi allenati sui brani pari.
+
+## Risultati (brani dispari, mai visti in allenamento)
+
+| | Prima | Ora |
+|---|---|---|
+| GTZAN, BPM giusto | 61% | 63% |
+| GTZAN, battiti giusti (F) | 59% | 61% |
+| House/techno, BPM giusto | 65% | 93% |
+| House/techno, battiti giusti (F) | 56% | 62% |
+| GTZAN, "uno" giusto | 26% | 38-44% |
+| House/techno, "uno" giusto (riferimento automatico) | 32% | 32-35% |

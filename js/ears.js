@@ -27,12 +27,12 @@ const Ears = (() => {
     scores: null, feat: null, lastBeatT: 0, nextBeatT: 0, P: 0.5, building: false, breakdown: false, breakBeats: 0, breakStart: -1, refBass: 0,
   };
   // parametri tarati sul banco di prova (tools/bench)
-  const TUNE = { center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5 };
+  const TUNE = { learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5 };
   const LOG = [];
   const handlers = {};
   const on = (ev, fn) => (handlers[ev] = handlers[ev] || []).push(fn);
   function emit(ev, data) {
-    if (ev !== 'onset' && ev !== 'beat' && ev !== 'bar' && ev !== 'rec') LOG.push(Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(2) : 0, beat: S.beat, bar: S.bar }, data || {}));
+    if (ev !== 'onset' && ev !== 'beat' && ev !== 'bar' && ev !== 'rec' && ev !== 'ac') LOG.push(Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(2) : 0, beat: S.beat, bar: S.bar }, data || {}));
     if (LOG.length > 400) LOG.shift();
     (handlers[ev] || []).forEach(f => f(data || {}));
   }
@@ -161,15 +161,24 @@ const Ears = (() => {
     const maxL = 260, ac = new Float32Array(maxL + 2);
     for (let L = 18; L <= maxL; L++) { let s = 0; for (let i = L; i < n; i++) s += x[i] * x[i - L]; ac[L] = s / (n - L); }
     lastAc = ac;
-    const score = b => { const l = 6000 / b; return (aci(ac, l) + TUNE.h2 * aci(ac, 2 * l) + TUNE.h4 * aci(ac, 4 * l) + TUNE.hh * aci(ac, l / 2)) * prior(b); };
+    if (handlers.ac) emit('ac', { ac, t, a0 });   // solo per il banco di prova
+    const old = b => { const l = 6000 / b; return (aci(ac, l) + TUNE.h2 * aci(ac, 2 * l) + TUNE.h4 * aci(ac, 4 * l) + TUNE.hh * aci(ac, l / 2)) * prior(b); };
+    // scelta del tempo appresa sui brani pari di GTZAN e GiantSteps, senza drum and bass, dubstep e simili (tools/bench/train_tempo.js): guarda l'autocorrelazione
+    // al periodo e ai suoi multipli e frazioni, così distingue il tempo vero da metà, doppio, 2/3 e 3/2
+    const learned = b => { const l = 6000 / b, d = Math.log2(b / 108), k = a0 > 0 ? 1 / a0 : 0;
+      const f = [aci(ac, l), aci(ac, 2 * l), aci(ac, 3 * l), aci(ac, 4 * l), aci(ac, l / 2), aci(ac, 1.5 * l), aci(ac, 2 * l / 3)];
+      let z = TEMPO_W[7] * d + TEMPO_W[8] * d * d; for (let i = 0; i < 7; i++) z += TEMPO_W[i] * f[i] * k;
+      return Math.exp(40 * z); };
+    const score = TUNE.learned ? learned : old;
     let best = 0, bs = -1e9;
     for (let b = 58; b <= 190; b += 0.5) { const s = score(b); if (s > bs) { bs = s; best = b; } }
     const sl = score(best - 0.5), sr = score(best + 0.5), den = sl - 2 * bs + sr;
     if (den < 0) best += 0.25 * (sl - sr) / den;
-    const conf = a0 > 0 ? bs / a0 : 0; S.conf = conf;
+    const conf = a0 > 0 ? old(best) / a0 : 0; S.conf = conf;
     decide(t, best, bs, score, conf);
   }
-  function aci(ac, l) { const i = Math.floor(l), f = l - i; return i + 1 < ac.length ? ac[i] * (1 - f) + ac[i + 1] * f : 0; }
+  function aci(ac, l) { const i = Math.floor(l), f = l - i; return i >= 18 && i + 1 < ac.length ? ac[i] * (1 - f) + ac[i + 1] * f : 0; }
+  const TEMPO_W = [3.492,4.253,2.322,3.584,0.341,2.177,-3.747,0.025,-1.119];
 
   const RATIOS = [1, 2, 0.5];   // solo le ottave contano come 'stesso tempo': 3/2 e 4/3 spostano i battiti
   function decide(t, b, sB, score, conf) {

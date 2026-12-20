@@ -54,6 +54,7 @@ Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partir
 
 ## Limiti noti
 
-- È provato su 1000 brani veri da 30 s (GTZAN, 10 generi) con il banco di prova in `tools/bench`, ma non ancora su un microfono in un locale vero. Su brani mai visti in allenamento: battiti giusti al 58%, BPM giusto al 60%, "uno" della battuta giusto al 40% (44% dopo 22 s; a caso sarebbe 25%, prima era 26%). Quando il BPM è giusto, l'"uno" è giusto nel 53-57% dei casi.
-- Mancano brani di house ed elettronica annotati: il genere più vicino nel banco di prova è la disco, che va meglio di tutti.
+- È provato su 1000 brani veri da 30 s (GTZAN, 10 generi, annotati a mano) e su 202 estratti house, techno e trance da 2 minuti (GiantSteps, BPM annotato a mano), con il banco di prova in `tools/bench`. Non ancora su un microfono in un locale vero. Su brani mai visti in allenamento: BPM giusto al 63% su GTZAN e al 93% su house e techno; "uno" della battuta giusto al 38-44% su GTZAN (a caso sarebbe 25%).
+- Sull'"uno" nella house i numeri sono incerti: non esistono brani house con l'"uno" annotato a mano, il riferimento è automatico. Il modello oggi fa poco meglio del caso.
+- Il demo sintetico "Rap 88" viene agganciato a 176, il doppio: sui brani hip hop veri invece il BPM è giusto nel 92% dei casi.
 - Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È tarato solo sul demo elettronico.
