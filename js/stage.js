@@ -8,7 +8,7 @@ const bigG = bigCv.getContext('2d'); bigG.imageSmoothingEnabled = false;
 const PAL = { elettronica: ['#ff2bd6', '#00e5ff', '#7cff4f'], hiphop: ['#ffd700', '#ff5a36', '#ffffff'], rock: ['#ff3b3b', '#ff9f1a', '#ffe14d'], funk: ['#ffd400', '#ff4fa3', '#4fd8ff'], pop: ['#ff6fb5', '#ffe14d', '#6fc3ff'], chill: ['#f59a7a', '#8fbfaf', '#c9a0ff'] };
 
 const Stage = {
-  on: true, beat: 0, bar: 0, routine: null, rStart: 0, rBars: 4, pulse: 0, hit: 0, buildBeat: -1, dropUntil: -1, lastDropT: -99, lastCut: 0,
+  on: true, beat: 0, bar: 0, routine: null, rStart: 0, rBars: 4, pulse: 0, hit: 0, buildBeat: -1, tBeat: 0, count: 0, dropUntil: -1, lastDropT: -99, lastCut: 0,
   flashes: [], scroll: 0, hiHist: [], tension: 0, peakBeats: 0, released: false, jumpT: -99, recent: [], waitMsg: true,
 
   pal() { return PAL[Ears.S.genre] || PAL.elettronica; },
@@ -27,15 +27,20 @@ const Stage = {
     if (inBar === 0) this.onBar();
     const S = Ears.S, dropping = this.bar < this.dropUntil;
     if (dropping) { this.burst(rndi(6, 12)); if (inBar === 0) this.flash(0.22); }
+  },
+  // tensione e conto alla rovescia: girano a ogni battito in tutte le viste, perché il build-up ora si vive in avventura
+  track(inBar) {
+    this.tBeat++;
+    const S = Ears.S;
     // tensione: parte quando spariscono i bassi, sale più in fretta se gli acuti crescono (build-up)
     let hi = 0; for (let b = 10; b < 16; b++) hi += S.eq[b]; this.hiHist.push(hi / 6); if (this.hiHist.length > 8) this.hiHist.shift();
     const hh = this.hiHist, rising = hh.length >= 8 && mean(hh.slice(4)) > mean(hh.slice(0, 4)) * 1.04;
-    if ((S.breakdown || S.building) && this.buildBeat < 0 && !this.released) this.buildBeat = this.beat;
+    if ((S.breakdown || S.building) && this.buildBeat < 0 && !this.released) this.buildBeat = this.tBeat;
     if (!S.building && !S.breakdown) { this.buildBeat = -1; this.released = false; this.counted = false; }
     if (this.buildBeat >= 0) this.tension = clamp(this.tension + (S.building || rising ? 1 / 12 : 1 / 48)); else this.tension = Math.max(0, this.tension - 0.25);
     // se il drop non arriva, la tensione non resta appesa: dopo 8 battiti al massimo si scioglie e si torna a ballare
     this.peakBeats = this.tension > 0.9 ? this.peakBeats + 1 : 0;
-    if (this.peakBeats > 8 || (this.buildBeat >= 0 && this.beat - this.buildBeat > 96)) { this.released = true; this.buildBeat = -1; this.peakBeats = 0; }
+    if (this.peakBeats > 8 || (this.buildBeat >= 0 && this.tBeat - this.buildBeat > 96)) { this.released = true; this.buildBeat = -1; this.peakBeats = 0; }
     // conto alla rovescia "previsto": ultimi 4 battiti prima della fine di una frase da 8 battute, a tensione alta, una volta sola
     if (this.tension > 0.35 && !this.counted && S.bar % 8 === 7) { this.count = 4 - inBar; if (this.count === 1) this.counted = true; } else this.count = 0;
   },
@@ -115,11 +120,14 @@ const Stage = {
     this.drawStar(t, ph, build, calm, dropping);
     Game.drawParts();
 
-    // conto alla rovescia sul finale del build-up
-    if (this.count > 0) {
-      g.font = 'bold 40px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#000'; g.fillText(String(this.count), 163, 43); g.fillStyle = P[this.count % P.length]; g.fillText(String(this.count), 160, 40);
-    }
+    this.drawCount();
+  },
+  // conto alla rovescia sul finale del build-up (palco e avventura)
+  drawCount() {
+    if (this.count <= 0) return;
+    const P = this.pal();
+    g.font = 'bold 40px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#000'; g.fillText(String(this.count), 163, 43); g.fillStyle = P[this.count % P.length]; g.fillText(String(this.count), 160, 40);
   },
   drawWorld(t, ph, calm, build, dropping) {
     const Wd = WORLDS[Director.world], v = Director.visit; if (!v) return;

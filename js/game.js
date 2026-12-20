@@ -21,7 +21,7 @@ const Clock = {
     while (t >= this.fNext) { this.fNext += this.fP; this.fBeat++; beatAny(this.fBeat % 4); }
   },
 };
-function beatAny(inBar) { if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
+function beatAny(inBar) { Stage.track(inBar); if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
 
 // ---------------------------------------------------------------- stato del gioco
 const Game = {
@@ -228,7 +228,7 @@ const Game = {
     if (Stage.on) Stage.render(t, ph);
     else if (this.scene === 'travel' && this.tinfo) this.renderTravel(t, ph); else this.renderWorld(t, ph);
     g.restore();
-    if (!Stage.on) this.renderHud(ph);
+    if (!Stage.on) { this.renderHud(ph); Stage.drawCount(); }
     if (this.flash > 0) rect(g, 0, 0, W, H, `rgba(255,255,255,${this.flash * 0.6})`);
     if (this.wipe > 0) rect(g, 0, 0, W, H, `rgba(0,0,0,${this.wipe})`);
   },
@@ -371,7 +371,7 @@ window.Game = Game;
 Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBar); });
 Ears.on('riff', d => Director.requestDance('riff', d.bars));
 Ears.on('return', d => Director.requestDance('return', d.bars));
-Ears.on('drop', d => { if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
+Ears.on('drop', d => { Stage.count = 0; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
 Ears.on('surge', d => Stage.on ? Stage.surge() : Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => Game.buildup());
 Ears.on('silence', () => Director.onSilence());

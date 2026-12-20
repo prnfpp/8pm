@@ -77,7 +77,7 @@ Se il browser non ottiene il microfono, la cornice mostra "Tocca lo schermo per 
 
 ## Dubbi aperti
 
-1. **Il conto alla rovescia 4-3-2-1 ora si vede poco.** Viveva nel palco, ma con le nuove regole il build-up è un momento di avventura. Va deciso se il conto alla rovescia passa all'avventura o se l'ultima battuta prima del drop deve già essere palco.
+1. **Il conto alla rovescia 4-3-2-1 scatta di rado.** Ora compare anche in avventura, dove si vive il build-up. Ma la previsione assume frasi di 8 battute contate dall'aggancio del tempo, e sui brani demo non si allinea mai al drop: non scattava nemmeno prima, sul palco. Va ritarata su brani veri, per esempio contando le frasi dall'inizio del break.
 2. **All'inizio di ogni canzone il palco arriva tardi.** Aggancio del tempo più ricerca del riff fanno 20–45 s di avventura. In un DJ set mixato, dove le canzoni cambiano spesso, Otto starà più in avventura che sul palco. Le soglie (24 battute per il riff, 8 battute dopo un cambio di tempo) vanno provate su un set vero.
 3. **In negozio una conversazione sveglia Otto.** Le voci non agganciano un ritmo, quindi dopo 45 s torna all'orologio, ma per quei 45 s Otto è sveglio. Se dà fastidio si può chiedere più tempo di suono prima del risveglio, al prezzo di perdere l'inizio delle canzoni.
 4. **Formato della cornice.** Tutto è disegnato in 16:9. Una cornice quadrata o verticale (più "quadro" da parete) richiede di ridisegnare le scene: va deciso prima di lavorare all'arte del livello 3.
