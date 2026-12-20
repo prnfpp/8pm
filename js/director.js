@@ -58,7 +58,6 @@ const Director = {
   },
   onBar() {
     this.bar++;
-    Friends.onBar();
     if (this.trans) { if (this.trans.stage === 'travel' && this.bar >= this.trans.endBar) this.arrive(); return; }
     if (Game.idle) return;
     if (this.dance) {

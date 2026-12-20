@@ -37,7 +37,6 @@ const Game = {
   enterWorld(id, visit) {
     this.worldId = id; this.visit = visit; this.ents = []; this.travel = 0; this.camY = 0; this.jump = null;
     this.scene = 'world'; this.tinfo = null; this.wipe = 1; this.emo = null; this.charge = 0;
-    Friends.reset();
   },
   addEnt(e) {
     const k = e.kind && KINDS[e.kind]; if (k) { e.draw = e.draw || k.draw; if (k.hazard) e.hazard = true; if (k.item) e.item = true; if (k.vx) e.vx = k.vx; }
@@ -156,7 +155,6 @@ const Game = {
     }
     this.ents = this.ents.filter(e => { if (e.dead) return false; if (e.life && t - e.born > e.life) return false; const x = this.ex(e, t); return e.layer === 'sky' ? (t - e.born < 2 || (x > -90 && x < W + 90)) : x > -80; });
     this.ambient(dt);
-    Friends.update(t, dt);
     for (const p of this.parts) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; if (p.sway) p.x += Math.sin(t * 2 + p.y * 0.1) * 0.2; }
     this.parts = this.parts.filter(p => p.life > 0); if (this.parts.length > 700) this.parts.splice(0, this.parts.length - 700);
     this.pulse = Math.max(0, this.pulse - dt * 4); this.shake = Math.max(0, this.shake - dt * 1.5); this.flash = Math.max(0, this.flash - dt * 2.5); this.wipe = Math.max(0, this.wipe - dt * 2.5);
@@ -273,7 +271,6 @@ const Game = {
     for (const [x, y, w, h, col] of c.glow) rect(g, x, y, w, h, col);
     c.glow = [];
     this.drawStage(t);
-    Friends.draw(t, ph);
     if (cs) this.drawCharFull(t, cs, c);
     this.lastPos = cs ? { x: cs.x, foot: cs.foot } : this.lastPos;
     layer(Wd.front, 1);
@@ -345,7 +342,12 @@ const Game = {
     if (this.charge > 0) { g.fillStyle = `rgba(255,255,200,${0.15 + 0.15 * this.pulse})`; g.fillRect(cs.x - 10, cs.foot - 26, 20, 28); }
     drawChar(g, cs.x, cs.foot, cs.pose, look, t);
     if (cs.pose.clap && this.pulse > 0.8) this.burst(cs.x + 8, cs.foot - 12, ['#ffffff'], 3, 20);
-    if (this.emo) { const age = t - this.emo.t0; if (age > 1.6) this.emo = null; else drawEmote(cs.x, cs.foot, this.emo.sym, age); }
+    if (this.emo) {
+      const age = t - this.emo.t0; if (age > 1.6) this.emo = null;
+      else { const bx = Math.round(cs.x + 4), by = Math.round(cs.foot - 34 - Math.min(3, age * 10)); rect(g, bx, by, 9, 8, '#ffffff'); rect(g, bx + 1, by + 8, 2, 2, '#ffffff'); rect(g, bx - 1, by + 1, 1, 6, '#120c1f'); rect(g, bx + 9, by + 1, 1, 6, '#120c1f'); rect(g, bx, by - 1, 9, 1, '#120c1f'); rect(g, bx, by + 8, 1, 1, '#120c1f');
+        const gl = GLYPH[this.emo.sym] || GLYPH['!'], gw = gl[0].length; const col = this.emo.sym === '♥' ? '#e53935' : '#120c1f';
+        for (let r = 0; r < 5; r++) for (let k = 0; k < gw; k++) if (gl[r][k] === '1') rect(g, bx + Math.floor((9 - gw) / 2) + k, by + 1 + r + (gw > 3 ? 0 : 0), 1, 1, col); }
+    }
   },
   drawParts() {
     for (const p of this.parts) {
@@ -380,13 +382,6 @@ Ears.on('onset', d => Game.onOnset(d));
 
 // ---------------------------------------------------------------- interfaccia
 function setStatus(s) { $('status').textContent = s; }
-// fumetto con un simbolo sopra la testa di un personaggio
-function drawEmote(x, foot, sym, age) {
-  const bx = Math.round(x + 4), by = Math.round(foot - 34 - Math.min(3, age * 10));
-  rect(g, bx, by, 9, 8, '#ffffff'); rect(g, bx + 1, by + 8, 2, 2, '#ffffff'); rect(g, bx - 1, by + 1, 1, 6, '#120c1f'); rect(g, bx + 9, by + 1, 1, 6, '#120c1f'); rect(g, bx, by - 1, 9, 1, '#120c1f'); rect(g, bx, by + 8, 1, 1, '#120c1f');
-  const gl = GLYPH[sym] || GLYPH['!'], gw = gl[0].length, col = sym === '♥' ? '#e53935' : '#120c1f';
-  for (let r = 0; r < 5; r++) for (let k = 0; k < gw; k++) if (gl[r][k] === '1') rect(g, bx + Math.floor((9 - gw) / 2) + k, by + 1 + r, 1, 1, col);
-}
 function showBanner(big, small, cls) {
   // sullo schermo niente scritte: passano solo i conti alla rovescia (numeri)
   if (!/^\d+$/.test(String(big))) return;
@@ -436,7 +431,7 @@ $('btnDance').onclick = () => Stage.on ? Stage.newRoutine('drop') : Director.req
 $('btnTrip').onclick = () => { if (Stage.on) Stage.cut(false); else if (!Director.trans) Director.depart(); };
 $('btnDrop').onclick = () => Stage.on ? Stage.drop('manuale') : Director.requestDance('drop', 8);
 function setMode(stage) {
-  Stage.on = stage; Friends.reset();
+  Stage.on = stage;
   Director.trans = null; Director.dance = null; Director.pending = null; Game.endDance(); Game.endArrive(); Game.scene = 'world'; Game.tinfo = null; Game.charge = 0;
   if (!stage) Director.startAct('stroll');
   document.body.classList.toggle('stage', stage);

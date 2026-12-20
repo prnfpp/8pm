@@ -131,10 +131,7 @@ const Stage = {
       g.fillStyle = `rgba(255,255,255,${0.1 * build * (Math.sin(ph * 6.283 * 2) * 0.5 + 0.5)})`; g.fillRect(0, 0, 320, 180);
     }
 
-    // ballerini ai lati: nel drop e a metà di ogni giro di 32 battute
-    if ((dropping || wrap(this.bar, 32) >= 16 && wrap(this.bar, 32) < 24) && !calm && build < 0.3 && this.routine) Friends.drawStage(t, ph, this.routine, this.rStart, this.rBars, this.beat, dropping);
     this.drawStar(t, ph, build, calm, dropping);
-    drawCrowd(t, P, this.hit, this.beat, dropping, calm, build);
     Game.drawParts();
 
     this.drawCount();

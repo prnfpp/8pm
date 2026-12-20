@@ -138,7 +138,6 @@ function drawCharSprite(p, L, t) {
   else if (L.beard === 'mustache') R(hx + 3, hy + 4, 2, 1, c);
   if (L.beard !== 'short') R(hx + 3, hy + 5, 2, 1, p.happy ? '#7a2020' : shade(skin, 0.72));
   if (L.acc === 'earring') R(hx + 1, hy + 4, 1, 1, '#ffd700');
-  if (L.species) species(R, L, hx, hy, blink);
   if (L.mask) { R(hx + 1, hy + 2, 5, 2, '#2a6aa8'); R(hx + 2, hy + 2, 3, 1, '#9fd3ff'); R(hx + 5, hy - 2, 1, 5, '#ff8a00'); }
   if (L.sunhat) { R(hx - 2, hy, 10, 1, '#e8d090'); R(hx, hy - 2, 6, 2, '#e8d090'); R(hx, hy - 1, 6, 1, '#c04040'); }
   if (L.helmet) {
@@ -152,7 +151,6 @@ function drawCharSprite(p, L, t) {
   if (p.prop === 'rod') { R(12, 2 + up, 1, 7, '#8a5a3a'); R(13, 0 + up, 1, 3, '#8a5a3a'); R(14, -1 + up, 1, 1, '#8a5a3a'); }
   if (p.prop === 'gelato') { R(11, 7 + up, 2, 3, '#d9a066'); R(11, 5 + up, 2, 2, '#ff9fc8'); }
   if (p.prop === 'mug') { R(11, 8 + up, 2, 2, '#f2f2f2'); R(11, 6 + up, 1, 1, 'rgba(255,255,255,0.6)'); }
-  if (p.prop === 'pin') { R(9, 9 + up, 6, 1, '#d9a066'); R(8, 9 + up, 1, 1, '#a8703a'); R(15, 9 + up, 1, 1, '#a8703a'); }
   if (p.prop === 'flag') { R(12, -6 + up, 1, 14, '#ccc'); R(13, -6 + up, 6, 4, '#e53935'); R(13, -4 + up, 6, 1, '#fff'); }
 
   function arm(name, back) {
@@ -189,33 +187,6 @@ function hair(R, L, hx, hy, t) {
     case 'bow': R(hx - 1, hy - 1, 3, 2, a); R(hx, hy - 1, 1, 2, shade(a, 0.7)); break;
     case 'flower': R(hx - 1, hy, 2, 2, a); R(hx - 1, hy, 1, 1, '#ffd400'); break;
     case 'headphones': R(hx, hy - 1, 6, 1, '#222'); R(hx, hy + 2, 2, 3, a); break;
-    case 'turban': R(hx - 1, hy - 2, 8, 3, a); R(hx, hy - 3, 6, 1, a); R(hx + 1, hy - 1, 4, 1, shade(a, 0.8)); R(hx - 2, hy, 1, 4, a); break;
-  }
-}
-
-// personaggi non umani (amici di Otto): sopra la testa normale
-function species(R, L, hx, hy, blink) {
-  const k = L.skin;
-  R(hx + 3, hy + 5, 2, 1, k);                       // niente bocca umana
-  switch (L.species) {
-    case 'robot':
-      R(hx + 1, hy + 2, 5, 3, '#2a2a3a'); R(hx + 2, hy + 3, 3, 1, blink ? '#2a2a3a' : '#4fe8ff');   // visiera
-      R(hx + 3, hy - 3, 1, 3, '#8a8a9a'); R(hx + 3, hy - 4, 1, 1, '#ff4a4a');                        // antenna
-      R(hx, hy + 3, 1, 1, '#6a7080'); R(hx + 2, hy + 5, 3, 1, '#6a7080');
-      break;
-    case 'alien':
-      R(hx + 1, hy + 2, 2, 2, '#111'); R(hx + 4, hy + 2, 2, 2, '#111'); R(hx + 1, hy + 2, 1, 1, '#fff'); R(hx + 4, hy + 2, 1, 1, '#fff');
-      R(hx + 1, hy - 3, 1, 3, k); R(hx + 4, hy - 3, 1, 3, k); R(hx + 1, hy - 4, 1, 1, '#ff6fb5'); R(hx + 4, hy - 4, 1, 1, '#ff6fb5');
-      R(hx + 3, hy + 5, 1, 1, shade(k, 0.6));
-      break;
-    case 'penguin':
-      R(hx + 2, hy + 2, 3, 2, '#f2f2f2'); R(hx + 4, hy + 3, 1, 1, blink ? '#f2f2f2' : '#111');
-      R(hx + 6, hy + 3, 2, 1, '#ff8a00'); R(hx + 6, hy + 4, 1, 1, '#d86a00');
-      break;
-    case 'yeti':
-      R(hx - 1, hy - 1, 8, 2, '#f4f8ff'); R(hx - 1, hy + 1, 1, 4, '#f4f8ff'); R(hx + 2, hy - 2, 1, 1, '#f4f8ff'); R(hx + 4, hy - 2, 1, 1, '#f4f8ff');
-      R(hx + 2, hy + 5, 3, 1, '#3a4a6a');
-      break;
   }
 }
 

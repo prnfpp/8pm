@@ -55,7 +55,6 @@ I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e 
 - `js/director.js`, `js/game.js`: regia e motore dell'avventura.
 - `js/worlds.js`, `js/vehicles.js`, `js/events.js`: mondi, mezzi ed eventi.
 - `js/character.js`, `js/dances.js`: personaggio e mosse di ballo.
-- `js/cast.js`: amici di Otto (personaggi secondari) e pubblico del palco.
 - `js/demo.js`: brani demo sintetici.
 - `scuola.html`, `js/scuola.js`, `js/pose2otto.js`: scuola di ballo e traduzione dei punti del corpo nelle pose di Otto.
 - `tools/bench/`: banco di prova dell'analisi su brani veri annotati a mano.
