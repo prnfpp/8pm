@@ -24,7 +24,7 @@ const Ears = (() => {
   const S = {
     running: false, mode: null, sens: 2, bpm: 0, locked: false, conf: 0, beat: 0, inBar: 0, bar: 0,
     genre: null, rms: 0, intensity: 0.5, eq: new Float32Array(16), repStreak: 0, rep: null, quietFor: 0,
-    scores: null, feat: null, lastBeatT: 0, nextBeatT: 0, P: 0.5, building: false, breakdown: false, breakBeats: 0, refBass: 0,
+    scores: null, feat: null, lastBeatT: 0, nextBeatT: 0, P: 0.5, building: false, breakdown: false, breakBeats: 0, breakStart: -1, refBass: 0,
   };
   const LOG = [];
   const handlers = {};
@@ -253,6 +253,14 @@ const Ears = (() => {
     if (S.refBass > 0 && beats.length >= 4) {
       const l4 = beats.slice(-4), low = mean(l4.map(r => r.E[1])) < 0.35 * S.refBass;
       S.breakBeats = low ? S.breakBeats + 1 : 0; S.breakdown = low;
+      // inizio del break: il primo battito povero di bassi. Le frasi (e quindi il drop) si contano da qui,
+      // non dall'aggancio del tempo. Non si arrotonda alla battuta stimata: con la cassa in 4/4 la stima
+      // dell'"uno" sbaglia spesso di mezza battuta, mentre l'attacco del break è un "uno" quasi sempre.
+      if (S.breakBeats === 1) {
+        let k = beats.length - 1; const lim = Math.max(1, beats.length - 8);
+        while (k > lim && beats[k - 1].E[1] < 0.35 * S.refBass) k--;
+        S.breakStart = beats[k].idx;
+      }
       if (S.breakBeats > 64) { S.refBass = mean(l4.map(r => r.E[1])) * 1.2; S.breakBeats = 0; S.breakdown = false; }   // 16 battute di "pausa": è il nuovo normale
     }
     F.kickMax = Math.max(F.kickMax * 0.995, rec.kick);

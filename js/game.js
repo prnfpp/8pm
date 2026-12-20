@@ -371,7 +371,7 @@ window.Game = Game;
 Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBar); });
 Ears.on('riff', d => Director.requestDance('riff', d.bars));
 Ears.on('return', d => Director.requestDance('return', d.bars));
-Ears.on('drop', d => { Stage.count = 0; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
+Ears.on('drop', d => { Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
 Ears.on('surge', d => Stage.on ? Stage.surge() : Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => Game.buildup());
 Ears.on('silence', () => Director.onSilence());

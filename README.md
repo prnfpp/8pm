@@ -54,4 +54,4 @@ Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partir
 ## Limiti noti
 
 - È tarato su demo sintetiche e non ancora su un microfono in un locale vero.
-- Il conto alla rovescia prima del drop è una stima: assume frasi di 8 battute.
+- Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È tarato solo sul demo elettronico.
