@@ -1,6 +1,6 @@
 # 8PM — the adventures of Otto
 
-Un personaggio in pixel art 8-bit che balla a tempo con la musica che senti nella stanza. È pensato come visual per maxi schermi o proiezioni di un DJ set o di un live, e come cornice da arredo: in silenzio è un orologio a sabbia 8-bit, quando sente musica si sveglia Otto. Progetto della cornice: [docs/livello-2-cornice.md](docs/livello-2-cornice.md).
+Un personaggio in pixel art 8-bit che balla a tempo con la musica che senti nella stanza. È pensato come visual per maxi schermi o proiezioni di un DJ set o di un live, e come cornice da arredo: in silenzio è un orologio 8-bit, quando sente musica si sveglia Otto. Progetto della cornice: [docs/livello-2-cornice.md](docs/livello-2-cornice.md).
 
 Gira tutto nel browser: ascolta dal microfono, trova BPM e battito, riconosce build-up e drop e reagisce.
 
@@ -29,7 +29,7 @@ I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e 
 ## Modalità
 
 - **Auto** (predefinita): orologio in silenzio, avventura quando Otto sta capendo la musica (inizio, cambio di canzone o tempo, pause, ricerca di riff e drop), palco nel resto del tempo, al massimo 60 s di fila.
-- **Orologio**: l'ora in 8-bit fatta di sabbia; al cambio del minuto le cifre si sbriciolano e la sabbia nuova le riempie. `?minuto=5` accelera il tempo per provarlo.
+- **Orologio**: l'ora in cifre 8-bit bianche sopra un attraversamento pedonale. A ogni minuto Otto e tre amici attraversano e cambiano le cifre; allo scoccare dell'ora attraversa tutto il cast. Accanto, una clessidra che dura un'ora e allo scoccare dell'ora si capovolge. `?minuto=5` accelera il tempo per provarlo.
 - **Palco**: il personaggio è grande al centro e lo schermo pulsa con la cassa. Quando spariscono i bassi la tensione sale, col conto alla rovescia 4-3-2-1. Sul drop cambia il mondo di colpo. I lampi sono al massimo 3 al secondo.
 - **Avventura**: il personaggio viaggia tra 11 mondi con 7 mezzi, ~40 attività ed eventi a sorpresa. Balla quando sente riff, ritornelli e drop.
 
@@ -49,7 +49,7 @@ I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e 
 
 - `js/ears.js`: analisi audio (AudioWorklet a bande, tempo, battito, battute, riff, build-up, drop, genere).
 - `js/stage.js`: modalità palco.
-- `js/hourglass.js`: orologio a sabbia.
+- `js/hourglass.js`: orologio con parata e clessidra da un'ora.
 - `js/auto.js`: regia automatica tra orologio, avventura e palco.
 - `js/cornice.js`: modalità cornice (`?cornice`): solo schermo, ascolto automatico.
 - `js/director.js`, `js/game.js`: regia e motore dell'avventura.
