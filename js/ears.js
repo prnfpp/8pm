@@ -95,6 +95,20 @@ const Ears = (() => {
         if (ctx !== c) st.getTracks().forEach(t => t.stop());
         live(); stream = st;
         ctx.createMediaStreamSource(stream).connect(input);     // mai verso le casse: niente larsen
+      } else if (mode === 'screen') {
+        // l'audio che suona sul computer (scheda di Chrome, o tutto il sistema su Windows e ChromeOS):
+        // funziona anche con le cuffie. Il browser vuole anche il video, che si butta subito.
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('questo browser non sa catturare l\'audio del computer');
+        const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' });
+        st.getVideoTracks().forEach(t => t.stop());
+        if (ctx !== c || !st.getAudioTracks().length) {
+          st.getTracks().forEach(t => t.stop()); live();
+          const e = new Error('nessun audio condiviso'); e.noAudio = true; throw e;
+        }
+        stream = st;
+        // se si interrompe la condivisione dal browser, si ferma l'ascolto
+        st.getAudioTracks()[0].addEventListener('ended', () => { if (stream === st) { stop(); emit('ended', {}); } });
+        ctx.createMediaStreamSource(stream).connect(input);
       } else if (mode === 'element') {
         // un <video> o <audio> della pagina (scuola di ballo): si analizza e si sente dalle casse
         const src = ctx.createMediaElementSource(demoName);
@@ -454,7 +468,7 @@ const Ears = (() => {
   // ------------------------------------------------ tempo per la grafica
   function vtime() {
     if (!ctx) return performance.now() / 1000;
-    const lat = S.mode === 'mic' ? 0.05 : -((ctx.outputLatency || 0.02) - 0.01);
+    const lat = S.mode === 'mic' || S.mode === 'screen' ? 0.05 : -((ctx.outputLatency || 0.02) - 0.01);
     return ctx.currentTime + lat;
   }
   function phase(t) { return S.locked ? clamp(1 - (next - t) / P, 0, 0.999) : 0; }

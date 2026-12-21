@@ -2,7 +2,7 @@
 
 8PM diventa un oggetto: una cornice da appendere in casa, da mettere in negozio, sul palco di un live o sul banco della console di un DJ.
 
-- **In standby** è un orologio. L'ora si legge in un font 8-bit grande e molto leggibile, fatto di granelli di sabbia. Quando cambia il minuto le cifre vecchie si sbriciolano e cadono sul fondo, e la sabbia nuova scende dall'alto come in una clessidra e riempie le cifre nuove dal basso verso l'alto.
+- **In standby** è un orologio. L'ora si legge in un font 8-bit grande e molto leggibile, bianco su nero, sopra un attraversamento pedonale. A ogni minuto Otto e tre amici attraversano e le cifre cambiano quando ci passano sotto; allo scoccare dell'ora attraversa tutto il cast. Accanto all'ora c'è una clessidra che dura un'ora: si svuota minuto per minuto e allo scoccare dell'ora si capovolge.
 - **Quando sente musica** si sveglia Otto, che alterna da solo **avventura** e **palco**.
 
 ## Regia automatica
@@ -35,7 +35,7 @@ Il pulsante modalità (tasto **P**) gira tra **auto → palco → avventura → 
 
 ## Come si prova
 
-- Sito: aggiungi `?minuto=5` all'indirizzo per far durare un minuto 5 secondi e vedere la sabbia senza aspettare.
+- Sito: aggiungi `?minuto=5` all'indirizzo per far durare un minuto 5 secondi e vedere i cambi senza aspettare.
 - Cornice: `?cornice` mostra solo lo schermo, senza pulsanti e senza cursore, e accende l'ascolto da sola.
 
 ## Hardware consigliato
