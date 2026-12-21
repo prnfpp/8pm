@@ -422,13 +422,16 @@ async function begin(mode, demo) {
     await Ears.start(mode, demo);
     $('overlay').style.display = 'none';
     Clock.fNext = 0; Director.init();
-    setStatus(mode === 'mic' ? 'In ascolto: fai partire la musica vicino al computer…' : `Demo: ${Demo.TRACKS[demo].name} BPM.`);
+    setStatus(mode === 'mic' ? 'In ascolto: fai partire la musica vicino al computer…' : mode === 'screen' ? 'Ascolto l\'audio del computer: fai partire la musica, anche in cuffia.' : `Demo: ${Demo.TRACKS[demo].name} BPM.`);
   } catch (e) {
     if (e.superseded) return;
+    if (mode === 'screen') { $('err').textContent = e.noAudio ? 'Non è arrivato audio: nella finestra di Chrome scegli una scheda (o "Schermo intero" su Windows) e attiva "Condividi audio".' : e.name === 'NotAllowedError' ? 'Condivisione annullata.' : `Non riesco a catturare l'audio del computer (${e.message || e.name || e}).`; return; }
     $('err').textContent = mode === 'mic' ? `Non riesco ad accedere al microfono (${e.name || e}). Controlla i permessi del browser e riprova.` : `Errore audio: ${e.message || e}`;
   }
 }
 $('btnMic').onclick = () => begin('mic');
+$('btnPc').onclick = () => begin('screen');
+Ears.on('ended', () => { Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus('Condivisione dell\'audio interrotta.'); });
 document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => begin('demo', b.dataset.demo));
 $('btnStop').onclick = () => { Ears.stop(); Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus('Fermato.'); };
 $('btnNew').onclick = () => { Game.look = randomLook(); Game.burst(CX, GROUND - 10, ['#ffffff'], 20, 30); Game.emote('!'); };

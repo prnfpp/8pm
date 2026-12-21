@@ -18,7 +18,7 @@ Serve un server locale, perché il microfono e l'AudioWorklet non funzionano apr
 python3 -m http.server 8765
 ```
 
-Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partire la musica dalle casse. Ci sono anche quattro brani demo sintetici: elettronica, rap boom bap, trap e ballata.
+Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partire la musica dalle casse. Se ascolti in cuffia premi **Audio del computer**: Chrome chiede cosa condividere; scegli la scheda dove suona la musica (YouTube, Spotify web…) e attiva "Condividi audio". Su Windows e ChromeOS puoi condividere lo schermo intero e prendere tutto l'audio del sistema; su Mac Chrome condivide solo l'audio di una scheda, quindi per un'app come Spotify desktop serve un dispositivo di loopback (per esempio BlackHole) impostato come microfono. Ci sono anche quattro brani demo sintetici: elettronica, rap boom bap, trap e ballata.
 
 ## Scuola di ballo
 
