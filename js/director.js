@@ -137,6 +137,7 @@ const Director = {
     showBanner(DANCE_WORDS[kind] || 'BALLA!', lab);
     setStatus({ riff: 'Ho riconosciuto un riff che si ripete: balletto!', drop: 'Drop! Si balla a tutto volume.', return: 'Torna una parte già sentita: balletto!', surge: 'Ondata di energia: balletto!', manual: 'Balletto a comando!' }[kind]);
     Game.startDance(genre, bars + extra, kind);
+    Hourglass.Stats.dance();
     Ears.LOG.push({ ev: 'danceStart', kind, bars: bars + extra, bar: this.bar, t: +this.now().toFixed(2) });
   },
   endDance() {

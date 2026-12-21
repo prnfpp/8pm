@@ -452,6 +452,7 @@ addEventListener('keydown', e => {
   if (e.key === 'v' || e.key === 'V') $('btnTrip').onclick();
   if (e.key === 'd' || e.key === 'D') dbgOn = !dbgOn;
   if (e.key === 'p' || e.key === 'P') $('btnMode').onclick();
+  if (e.key === 'o' || e.key === 'O') Hourglass.cycle();
   if (e.key === 'f' || e.key === 'F') $('btnFull').onclick();
   if (e.key === 'Enter') { e.preventDefault(); $('btnDrop').onclick(); }
 });

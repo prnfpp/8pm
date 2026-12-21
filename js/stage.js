@@ -68,6 +68,7 @@ const Stage = {
   drop(src) {
     const t = performance.now() / 1000;
     if (t - this.lastDropT < 4) return;
+    Hourglass.Stats.dance();
     this.lastDropT = t; this.dropUntil = this.bar + 8; this.buildBeat = -1; this.count = 0; this.countFrom = -1; this.tension = 0;
     this.cut(true);
     this.flash(0.9); Game.shake = 1.2; this.jumpT = Ears.vtime(); this.burst(70);
