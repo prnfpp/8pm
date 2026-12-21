@@ -76,25 +76,23 @@ test('quando la musica finisce si torna all\'orologio', () => {
   assert.strictEqual(A.view, 'clock');
 });
 
+test('voce o brusio senza ritmo non svegliano Otto', () => {
+  const { A, run, noise } = setup();
+  run(300, noise);
+  assert.strictEqual(A.view, 'clock');
+});
+
 test('finita la musica, il brusio della stanza riporta all\'orologio e non lo risveglia', () => {
   const { A, run, music, noise, emit } = setup();
   run(4, music); emit('lock'); emit('riff'); run(20, music);
   emit('silence');                    // l'analisi chiude la canzone, ma la stanza non è muta
   run(32, noise);
   assert.strictEqual(A.view, 'clock');
+  assert.strictEqual(A.reason, 'non è musica');
   run(120, noise);                    // il rumore continua: niente risvegli a vuoto
   assert.strictEqual(A.view, 'clock');
-  run(4, music);                      // riparte la musica e il ritmo si aggancia: si sveglia
+  run(1, music);                      // riparte la musica e il ritmo si aggancia: si sveglia
   assert.strictEqual(A.view, 'adventure');
-});
-
-test('voce o rumore senza ritmo dopo un risveglio: orologio entro 30 s', () => {
-  const { A, run, noise } = setup();
-  run(4, noise);
-  assert.strictEqual(A.view, 'adventure');
-  run(30, noise);
-  assert.strictEqual(A.view, 'clock');
-  assert.strictEqual(A.reason, 'non è musica');
 });
 
 test('il drop porta subito sul palco', () => {

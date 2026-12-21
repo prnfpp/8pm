@@ -22,6 +22,8 @@ const Ears = (() => {
   const N = 1400;              // 14 s di inviluppo a 100 Hz
   const GATE = 0.004;          // sotto questo livello (dopo la sensibilità) è sempre silenzio
   const QUIET = 0.15;          // ...e anche sotto il 15% (-16 dB) del livello della musica: il brusio della stanza non è musica
+  const MUSICAL = 0.1;         // periodicità media minima per agganciare: voce e brusio restano sotto (≤0,10), la musica con la cassa sopra
+  const MUSICAL_SN = 0.12;     // ...oppure quella di rullante e charleston: voce e brusio ≤0,08 (tools/bench, banco del brusio)
   const S = {
     running: false, mode: null, sens: 2, bpm: 0, locked: false, conf: 0, beat: 0, inBar: 0, bar: 0,
     genre: null, rms: 0, intensity: 0.5, eq: new Float32Array(16), repStreak: 0, rep: null, quietFor: 0,
@@ -33,7 +35,7 @@ const Ears = (() => {
   const handlers = {};
   const on = (ev, fn) => (handlers[ev] = handlers[ev] || []).push(fn);
   function emit(ev, data) {
-    if (ev !== 'onset' && ev !== 'beat' && ev !== 'bar' && ev !== 'rec' && ev !== 'ac') LOG.push(Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(2) : 0, beat: S.beat, bar: S.bar }, data || {}));
+    if (ev !== 'onset' && ev !== 'beat' && ev !== 'bar' && ev !== 'rec' && ev !== 'ac' && ev !== 'est') LOG.push(Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(2) : 0, beat: S.beat, bar: S.bar }, data || {}));
     if (LOG.length > 400) LOG.shift();
     (handlers[ev] || []).forEach(f => f(data || {}));
   }
@@ -48,7 +50,7 @@ const Ears = (() => {
   const od = [0, 1, 2, 3, 4].map(() => ({ m: 0, v: 0.01, last: -1, hit: false }));
   const counts = { voc: 0, hat: 0, all: 0 }; const rates = { voc: 0, hat: 0, all: 0 };
   // tempo e orologio
-  let cand = 0, candN = 0, disagree = 0, lastEst = 0, P = 0.5, next = 0, bigErr = 0, prevBeatT = 0;
+  let cand = 0, candN = 0, mConf = -1, mBeat = -1, disagree = 0, lastEst = 0, P = 0.5, next = 0, bigErr = 0, prevBeatT = 0;
   // battiti, battute
   let beats = [], bars = [], curChroma = new Float32Array(12), barOffset = 0;
   let simM = 0.5, simV = 0.03, lastChangeBar = -99, lastDropBeat = -999, lastSurgeBar = -99, lastReturnBar = -99, lastBuildBar = -99;
@@ -62,7 +64,7 @@ const Ears = (() => {
 
   function resetSong() {
     S.bpm = 0; S.locked = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
-    cand = 0; candN = 0; disagree = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
+    cand = 0; candN = 0; mConf = -1; mBeat = -1; disagree = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
     simM = 0.5; simV = 0.03; barOffset = 0; downAcc = [0, 0, 0, 0]; prevBeatT = 0; resetFeatures();
     rates.voc = 0; rates.hat = 0; rates.all = 0;
   }
@@ -205,17 +207,34 @@ const Ears = (() => {
     const sl = score(best - 0.5), sr = score(best + 0.5), den = sl - 2 * bs + sr;
     if (den < 0) best += 0.25 * (sl - sr) / den;
     const conf = a0 > 0 ? old(best) / a0 : 0; S.conf = conf;
-    decide(t, best, bs, score, conf);
+    if (handlers.est) emit('est', { t, b: best, conf });   // solo per il banco di prova
+    decide(t, best, bs, score, conf, S.locked ? 0 : beatPeriodicity(snN, n, 6000 / best));
+  }
+  // quanto si ripetono rullante e charleston al periodo del battito (e al doppio): la voce non li ha regolari
+  function beatPeriodicity(R, n, l) {
+    l = Math.round(l); if (n <= 2 * l) return 0;
+    let m = 0; for (let i = 0; i < n; i++) m += R[(w - n + i + N) % N]; m /= n;
+    let z = 0, s1 = 0, s2 = 0;
+    for (let i = 0; i < n; i++) {
+      const y = R[(w - n + i + N) % N] - m; z += y * y;
+      if (i >= l) s1 += y * (R[(w - n + i - l + N) % N] - m);
+      if (i >= 2 * l) s2 += y * (R[(w - n + i - 2 * l + N) % N] - m);
+    }
+    return z > 0 ? (s1 / (n - l) + 0.5 * s2 / (n - 2 * l)) / (z / n) : 0;
   }
   function aci(ac, l) { const i = Math.floor(l), f = l - i; return i >= 18 && i + 1 < ac.length ? ac[i] * (1 - f) + ac[i + 1] * f : 0; }
   const TEMPO_W = [3.492,4.253,2.322,3.584,0.341,2.177,-3.747,0.025,-1.119];
 
   const RATIOS = [1, 2, 0.5];   // solo le ottave contano come 'stesso tempo': 3/2 e 4/3 spostano i battiti
-  function decide(t, b, sB, score, conf) {
+  function decide(t, b, sB, score, conf, beatP) {
     if (!S.locked) {
+      // la voce ha qualche lampo di periodicità (sillabe, frasi), la musica la tiene: conta la media degli ultimi ~5 s,
+      // della periodicità generale o di quella di rullante e charleston (rock e country con poca cassa)
+      mConf = mConf < 0 ? conf : mConf + (conf - mConf) * 0.2;
+      mBeat = mBeat < 0 ? beatP : mBeat + (beatP - mBeat) * 0.2;
       if (conf < 0.06) return;
       if (cand && Math.abs(b / cand - 1) < 0.03) candN++; else { cand = b; candN = 1; }
-      if (candN >= 3 && filled >= 600) lock(b, t, false);
+      if (candN >= 3 && filled >= 600 && (mConf >= MUSICAL || mBeat >= MUSICAL_SN)) lock(b, t, false);
       return;
     }
     for (const r of RATIOS) {               // stessa famiglia: conferma, non cambia
