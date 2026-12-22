@@ -37,6 +37,21 @@ test('un ritmo con la cassa aggancia entro 10 s al BPM giusto', async () => {
   assert.ok(Math.abs(r.S.bpm - 124) < 2, `BPM ${r.S.bpm}`);
 });
 
+test('dal microfono aggancia anche se sente pianissimo', async () => {
+  const b = beat(124, 16); b.x = b.x.map(v => v * 0.03);   // 30 dB sotto il test di prima: senza volume automatico resta sotto GATE
+  const r = await run(b, { mic: true });
+  assert.ok(lockOf(r), 'nessun aggancio');
+  assert.ok(Math.abs(r.S.bpm - 124) < 2, `BPM ${r.S.bpm}`);
+});
+
+test('dal microfono, finita la musica, il fruscio della stanza conta come silenzio', async () => {
+  const b = beat(124, 40); let quiet = 0;
+  b.x = b.x.map((v, i) => i < 16 * b.sr ? v * 0.03 : (Math.random() - 0.5) * 0.0002);
+  const r = await run(b, { mic: true, hook: E => E.on('silence', () => quiet++) });
+  assert.ok(quiet >= 1 && !r.S.locked, 'crede ci sia ancora musica');
+  assert.ok(r.S.quietFor > 15, `quietFor ${r.S.quietFor}`);
+});
+
 test('con voiceGate spento (scuola di ballo) il filtro non ferma niente', async () => {
   const r = await run(talk(), { hook: E => { E.TUNE.voiceGate = false; } });
   assert.ok(lockOf(r), 'queste frasi agganciano senza filtro: se no il primo test non prova nulla');
