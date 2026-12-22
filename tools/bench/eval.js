@@ -45,7 +45,7 @@ if (!isMainThread) {
     if (only && !only.includes(g)) continue;
     // SPLIT=dispari: solo i brani con numero dispari (quelli pari sono serviti ad allenare il modello dell'"uno")
     const split = process.env.SPLIT;
-    const files = fs.readdirSync(path.join(dir, 'genres', g)).filter(f => f.endsWith('.wav')).sort()
+    const files = fs.readdirSync(path.join(dir, 'genres', g)).filter(f => f.endsWith('.wav') && f[0] !== '.').sort()
       .filter(f => !split || (parseInt(f.split('.')[1], 10) % 2 === 1) === (split === 'dispari')).slice(0, per);
     for (const f of files) { const a = path.join(dir, 'ann', f.replace('.wav', '.beats')); if (fs.existsSync(a)) list.push([path.join(dir, 'genres', g, f), a]); }
   }

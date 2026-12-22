@@ -1,7 +1,6 @@
 'use strict';
 // ---------------------------------------------------------------- gioco: stato, disegno, interfaccia
 const cv = $('game'), g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-const GENRE_NAMES = { rock: 'Rock / Metal', elettronica: 'Elettronica', hiphop: 'Hip hop / Rap', funk: 'Funk / Disco', pop: 'Pop', chill: 'Lenta / Chill' };
 const FLOORS = { rock: ['#ff3b3b', '#ff9f1a', '#ffe14d'], elettronica: ['#ff2bd6', '#00e5ff', '#7cff4f'], hiphop: ['#ffd700', '#ff5a36', '#ffffff'], funk: ['#ffd400', '#ff4fa3', '#4fd8ff', '#7cff4f'], pop: ['#ff6fb5', '#ffe14d', '#6fc3ff'], chill: ['#f59a7a', '#8fbfaf'] };
 const GLYPH = { '!': ['1', '1', '1', '0', '1'], '?': ['111', '001', '011', '000', '010'], '♪': ['011', '010', '010', '110', '110'], '♥': ['01010', '11111', '11111', '01110', '00100'], 'Z': ['111', '001', '010', '100', '111'] };
 
@@ -375,7 +374,6 @@ Ears.on('buildup', () => Game.buildup());
 Ears.on('silence', () => Director.onSilence());
 Ears.on('lock', d => { setStatus(`Ritmo agganciato: ${d.bpm} BPM.`); Director.onLock(false); });
 Ears.on('tempo', d => { setStatus(`Cambio di tempo: ${d.bpm} BPM.`); Director.onLock(true); });
-Ears.on('genre', d => setStatus(`Genere: ${GENRE_NAMES[d.genre]}. I balli si adattano.`));
 Ears.on('onset', d => Game.onOnset(d));
 
 // ---------------------------------------------------------------- interfaccia
@@ -400,16 +398,16 @@ function updateDom(t) {
   const now = performance.now() / 1000; if (now - lastHud < 0.1) return; lastHud = now;
   const S = Ears.S;
   $('bpm').textContent = S.locked ? Math.round(S.bpm) : (S.running ? '…' : '--');
-  $('genre').textContent = S.genre ? GENRE_NAMES[S.genre] : (S.running ? 'in ascolto…' : '--');
   const Wd = WORLDS[Game.worldId], v = Game.visit;
   $('place').textContent = Director.trans && Director.trans.stage === 'travel' ? `in ${VEHICLES[Director.trans.via].name}` : (Wd ? Wd.name : '--');
   $('coins').textContent = Game.collected;
   $('lvl').style.width = (clamp(1 + Math.log10(S.rms / 0.3 + 1e-9) / 2.5) * 100).toFixed(0) + '%';
-  if (S.mode === 'mic' && !S.locked && Auto.view === 'clock') setStatus(micStatus(S));
+  if (S.mode === 'mic' && !S.locked && !Midi.state().receiving && Auto.view === 'clock') setStatus(micStatus(S));
+  midiStatus();
   const d = $('dbg'); d.style.display = dbgOn ? 'block' : 'none';
   if (dbgOn) {
     const D = Ears.debug(), F = D.F, sc = S.scores;
-    d.textContent = `rms ${S.rms.toFixed(4)}  bpm ${S.bpm.toFixed(1)} ${S.locked ? 'agganciato' : 'libero'} conf ${S.conf.toFixed(2)} (cand ${D.cand.toFixed(1)}×${D.candN}, disaccordo ${D.disagree})  battito ${S.beat} battuta ${S.bar} offset ${D.barOffset}\n` +
+    d.textContent = `rms ${S.rms.toFixed(4)}  bpm ${S.bpm.toFixed(1)} ${S.locked ? 'agganciato' : 'libero'} conf ${S.conf.toFixed(2)} rete ${D.net ? D.mq.toFixed(2) : 'spenta'} (cand ${D.cand.toFixed(1)}×${D.candN}, disaccordo ${D.disagree})  battito ${S.beat} battuta ${S.bar} offset ${D.barOffset}\n` +
       `bassi ${F.sub.toFixed(2)} acuti ${F.high.toFixed(3)} ruvidità ${F.flat.toFixed(2)} 4/4 ${F.ff.toFixed(2)} voce/s ${D.rates.voc.toFixed(1)} charleston/battito ${F.hatPB.toFixed(2)} colpi/s ${D.rates.all.toFixed(1)}\n` +
       `riff ${JSON.stringify(S.rep)} serie ${S.repStreak}  intensità ${S.intensity.toFixed(2)}  build ${S.building}\n` +
       (sc ? 'generi: ' + Object.entries(sc).map(([k, v2]) => `${k} ${v2.toFixed(2)}`).join('  ') + '\n' : '') +
@@ -478,15 +476,53 @@ function setMode(stage) {
 $('btnMode').onclick = () => Auto.cycle();
 $('btnFull').onclick = () => { const w = $('wrap'); if (document.fullscreenElement) document.exitFullscreen(); else (w.requestFullscreen || w.webkitRequestFullscreen).call(w); };
 setMode(true);
+// ritardo dello schermo: le immagini partono in anticipo di tanto quanto lo schermo le mostra in ritardo
+function setLead(ms, say) {
+  ms = clamp(Math.round(ms / 10) * 10, 0, 300); Ears.S.lead = ms / 1000;
+  $('lead').value = ms; $('leadV').textContent = ms + ' ms';
+  try { localStorage.setItem('8pm-ritardo', ms); } catch (e) { /* memoria del browser bloccata */ }
+  if (say) setStatus(`Ritardo dello schermo: ${ms} ms.`);
+}
+{ let v = new URLSearchParams(location.search).get('ritardo'); try { v = v ?? localStorage.getItem('8pm-ritardo'); } catch (e) { /* come sopra */ } setLead(+v || 0); }
+$('lead').oninput = e => setLead(+e.target.value);
+
+// "questo è l'uno": un tocco sul primo battito della battuta
+function tapOne() { setStatus(Ears.tapOne() ? 'Ok, l\'uno è qui: resta fino alla prossima canzone.' : 'Prima devo sentire il ritmo: riprova quando Otto balla.'); }
+$('btnOne').onclick = tapOne;
+
+// clock MIDI
+if (!navigator.requestMIDIAccess) $('btnMidi').hidden = true;
+async function openMidi() {
+  try {
+    const list = await Midi.open();
+    const fill = l => { const was = $('midiSel').value; $('midiSel').replaceChildren(new Option('spento', ''), ...l.map(p => new Option(p.name || p.id, p.id))); $('midiSel').value = l.some(p => p.id === was) ? was : ''; };
+    fill(list); $('midiBox').hidden = false; $('btnMidi').hidden = true;
+    const choose = async () => { const id = $('midiSel').value, p = (await Midi.open()).find(x => x.id === id) || null; Midi.listen(p); if (p) setStatus(`MIDI da “${p.name}”: aspetto il clock.`); };
+    $('midiSel').onchange = choose; Midi.changes(async () => { const was = $('midiSel').value; fill(await Midi.open()); if ($('midiSel').value !== was) choose(); });
+    if (list.length === 1) { $('midiSel').value = list[0].id; choose(); }
+    else setStatus(list.length ? 'Scegli l\'ingresso MIDI dal menu.' : 'Nessun dispositivo MIDI collegato: collegalo e comparirà nel menu.');
+  } catch (e) { setStatus(`Non riesco ad aprire il MIDI (${e.message || e.name}).`); }
+}
+$('btnMidi').onclick = openMidi;
+let midiSaid = '';
+function midiStatus() {
+  const m = Midi.state(); if (!m.port) { midiSaid = ''; return; }
+  const k = !m.receiving ? 'no' : m.aligned ? (m.running ? 'ok' : 'stop') : 'uno';
+  if (k === midiSaid) return; midiSaid = k;
+  if (k === 'uno') setStatus(`Clock MIDI a ${m.bpm.toFixed(1)} BPM. Premi 1 sul primo battito della battuta, o fai ripartire il clock con Start.`);
+  if (k === 'ok') setStatus(`Clock MIDI agganciato: ${m.bpm.toFixed(1)} BPM.${Ears.S.running ? '' : ' Avvia anche l\'audio: serve per sentire se c\'è musica.'}`);
+}
 $('sens').oninput = e => Ears.setSens(+e.target.value);
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
+  if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
   if (e.code === 'Space') { e.preventDefault(); $('btnDance').onclick(); }
   if (e.key === 'n' || e.key === 'N') $('btnNew').onclick();
   if (e.key === 'v' || e.key === 'V') $('btnTrip').onclick();
   if (e.key === 'd' || e.key === 'D') dbgOn = !dbgOn;
   if (e.key === 'p' || e.key === 'P') $('btnMode').onclick();
   if (e.key === 'f' || e.key === 'F') $('btnFull').onclick();
+  if (e.key === '1') tapOne();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setLead($('lead').value * 1 + (e.key === 'ArrowRight' ? 10 : -10), true); }
   if (e.key === 'Enter') { e.preventDefault(); $('btnDrop').onclick(); }
 });
 

@@ -22,6 +22,13 @@ Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partir
 
 Il volume del microfono si regola da solo. Se i microfoni sono più di uno, il menu **Microfono** compare dopo l'avvio e la scelta resta memorizzata; sotto lo schermo c'è scritto quale microfono è in uso e se sente qualcosa. Ci sono anche quattro brani demo sintetici: elettronica, rap boom bap, trap e ballata.
 
+## In un locale: mixer, MIDI e ritardo dello schermo
+
+- **Dal mixer**: collega un'uscita Rec o Booth a una scheda audio USB, premi **Avvia microfono** e scegli la scheda nel menu **Microfono**. Il brusio della sala non arriva più. Si ascoltano i primi due ingressi della scheda.
+- **Clock MIDI**: premi **Clock MIDI** e scegli l'ingresso. Tempo e battito arrivano dalla console o dal programma del DJ (24 impulsi per battito). L'"uno" arriva con Start o Song Position; se il programma non li manda, premi **1** sul primo battito della battuta. L'audio va collegato lo stesso: serve per sapere se c'è musica e per i drop. Il MIDI nel browser funziona su Chrome, Edge e Firefox per computer.
+- **Tasto 1**: se Otto accenta il battito sbagliato, premi **1** (o "Questo è l'uno") sul primo battito della battuta. Resta fino alla prossima canzone.
+- **Ritardo dello schermo**: TV e proiettori mostrano le immagini in ritardo. Alza **Ritardo schermo**, o usa le frecce ← →, finché Otto torna a tempo: le immagini partono in anticipo. Il valore resta memorizzato; per la cornice si imposta nell'indirizzo, per esempio `?cornice&ritardo=80`.
+
 ## Scuola di ballo
 
 `scuola.html` insegna a Otto i tuoi balli. Balli davanti alla webcam (con la musica dalle casse) o carichi un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
@@ -45,12 +52,16 @@ I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e 
 | Spazio | balla |
 | N | nuovo personaggio |
 | V | cambia mondo |
+| 1 | questo è l'"uno" della battuta |
+| ← → | ritardo dello schermo, 10 ms alla volta |
 | D | dati dell'analisi audio |
 
 ## Struttura
 
 - `logo.svg`, `js/logo.js`: logo fermo e logo animato, che si vede solo all'apertura.
 - `js/ears.js`: analisi audio (AudioWorklet a bande, tempo, battito, battute, riff, build-up, drop, genere).
+- `js/neuro.js`, `js/neuro.bin`: rete neurale per battito e "uno" (BeatNet, Heydari, Cwitkowitz e Duan, ISMIR 2021, licenza CC BY 4.0; pesi del modello 1 ridotti a 8 bit).
+- `js/midi.js`: clock MIDI.
 - `js/stage.js`: modalità palco.
 - `js/hourglass.js`: orologio con parata e clessidra da un'ora.
 - `js/auto.js`: regia automatica tra orologio, avventura e palco.

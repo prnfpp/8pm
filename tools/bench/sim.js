@@ -24,18 +24,17 @@ function readWav(file) {
 }
 
 // ---------------------------------------------------------------- Web Audio finto
+const TW = {};   // coseni e seni già pronti, per lunghezza
 function fft(re, im) {
   const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  const T = TW[n] || (TW[n] = { c: Float64Array.from({ length: n / 2 }, (_, i) => Math.cos(2 * Math.PI * i / n)), s: Float64Array.from({ length: n / 2 }, (_, i) => -Math.sin(2 * Math.PI * i / n)) });
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
   for (let len = 2; len <= n; len <<= 1) {
-    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
-    for (let i = 0; i < n; i += len) {
-      let cr = 1, ci = 0;
-      for (let k = 0; k < len / 2; k++) {
-        const ur = re[i + k], ui = im[i + k], vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
-        re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi;
-        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
-      }
+    const h = len >> 1, st = n / len;
+    for (let i = 0; i < n; i += len) for (let k = 0; k < h; k++) {
+      const c = T.c[k * st], d = T.s[k * st], a = i + k, b = a + h;
+      const vr = re[b] * c - im[b] * d, vi = re[b] * d + im[b] * c;
+      re[b] = re[a] - vr; im[b] = im[a] - vi; re[a] += vr; im[a] += vi;
     }
   }
 }
@@ -91,7 +90,7 @@ function makeCtxClass(sr, blockHook) {
 // ---------------------------------------------------------------- carica ears.js in una sandbox
 function loadEars(sr) {
   const { Ctx, Node } = makeCtxClass(sr);
-  const sandbox = { console, Math, Float32Array, Float64Array, Int8Array, Array, Object, JSON, Promise, Blob, Date, Number, String, Error };
+  const sandbox = { console, Math, Float32Array, Float64Array, Int8Array, Array, Object, JSON, Promise, DataView, setTimeout: () => 0, Blob, Date, Number, String, Error };
   sandbox.window = sandbox;
   sandbox.performance = { now: () => (Ctx.last ? Ctx.last.currentTime * 1000 : 0) };
   sandbox.URL = { createObjectURL: () => 'blob:x' };
@@ -103,13 +102,15 @@ function loadEars(sr) {
   };
   sandbox.Demo = { start: (ctx, input) => { sandbox.__input = input; return { stop() {} }; } };
   vm.createContext(sandbox);
-  const src = fs.readFileSync(path.join(ROOT, 'js/util.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'js/ears.js'), 'utf8');
+  const src = ['js/util.js', 'js/neuro.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n' + fs.readFileSync(path.join(ROOT, 'js/ears.js'), 'utf8');
   vm.runInContext(src + `
     ;globalThis.sampleRate = ${sr};
     globalThis.AudioWorkletProcessor = class { };
     globalThis.registerProcessor = (n, c) => { globalThis.__proc = c; };
     (new Function('registerProcessor','AudioWorkletProcessor','sampleRate', 'return (function(){' + WORKLET_SRC + '})()'))(globalThis.registerProcessor, globalThis.AudioWorkletProcessor, ${sr});
-    globalThis.Ears = Ears;`, sandbox);
+    globalThis.Ears = Ears; globalThis.Neuro = Neuro;`, sandbox);
+  const bin = fs.readFileSync(path.join(ROOT, 'js/neuro.bin'));
+  sandbox.Neuro.load = async () => { if (!sandbox.Neuro.ready()) sandbox.Neuro.parse(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length)); };
   return { sandbox, Ctx, Node };
 }
 
@@ -123,6 +124,7 @@ async function run(file, opts = {}) {
   E.on('beat', d => beats.push({ t: E.S.lastBeatT, inBar: d.inBar, bpm: E.S.bpm }));
   for (const ev of ['lock', 'tempo', 'resync', 'drop', 'riff', 'section', 'genre']) E.on(ev, d => events.push({ ev, t: Ctx.last.currentTime, ...d }));
   if (opts.hook) opts.hook(E);
+  if (opts.setup) opts.setup(sandbox);
   if (process.env.TUNE) Object.assign(E.TUNE, JSON.parse(process.env.TUNE));
   if (opts.mic) {
     const track = { label: 'finto', addEventListener() {}, stop() {} };
@@ -136,6 +138,7 @@ async function run(file, opts = {}) {
   const blocks = Math.floor(x.length / 128);
   for (let f = 0; f < blocks; f++) {
     ctx.frame = f;
+    if (opts.each) opts.each(ctx.currentTime, sandbox);
     an.out(); node.out();
     if (!opts.noTick && f % tickEvery === 0) E.tick();
   }
