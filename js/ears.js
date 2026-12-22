@@ -25,11 +25,19 @@ const Ears = (() => {
   // quanto deve ripetersi il suono (periodicità generale, o quella di rullante e charleston) perché sia musica.
   // Tarate con tools/bench/brusio.js e GTZAN: alzare MUSICAL lascia fuori più voci ma anche più blues e rock.
   const MUSICAL = 0.13;        // per agganciare
+  // la musica coperta dal brusio si ripete meno ma tiene il tempo, le voci no: con lo stesso BPM per STEADY stime
+  // di fila (una al secondo) basta STEADY_MUSICAL (tools/bench/festa.js e brusio.js)
+  const STEADY = 9, STEADY_MUSICAL = 0.09;
+  // volume automatico del microfono: senza, un Mac o un telefono che sentono piano restano sotto GATE.
+  // Alza solo mentre cerca il ritmo: agganciato, il livello resta fermo e pause e finali si riconoscono come prima.
+  const AUTO_MAX = 8;          // al massimo +18 dB, per non svegliarsi con il fruscio della stanza
+  const AUTO_LEVEL = 0.03;     // livello a cui portare il suono, prima della sensibilità
   const STILL_MUSICAL = 0.08;  // per restare "musica" dopo l'aggancio: sotto, per la regia era un falso aggancio
   const S = {
     running: false, mode: null, sens: 2, bpm: 0, locked: false, musical: false, conf: 0, beat: 0, inBar: 0, bar: 0,
     genre: null, rms: 0, intensity: 0.5, eq: new Float32Array(16), repStreak: 0, rep: null, quietFor: 0,
     scores: null, feat: null, lastBeatT: 0, nextBeatT: 0, P: 0.5, building: false, breakdown: false, breakBeats: 0, breakStart: -1, refBass: 0,
+    deadFor: 0, device: '',      // secondi di silenzio digitale (microfono muto o bloccato), nome del microfono in uso
   };
   // parametri tarati sul banco di prova (tools/bench)
   const TUNE = { learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5, voiceGate: true };   // voiceGate: false dove si sa già che c'è musica (scuola)
@@ -48,11 +56,12 @@ const Ears = (() => {
   const tnov = new Float32Array(N), lowN = new Float32Array(N), snN = new Float32Array(N), midN = new Float32Array(N), hiN = new Float32Array(N);
   const eR = [0, 1, 2, 3, 4].map(() => new Float32Array(N)); const tR = new Float64Array(N);
   let w = 0, filled = 0, hops = 0, ref = 0, lvl = 0;   // ref: livello medio della musica (media lenta, ~20 s)
+  let auto = 1, env = 0;       // volume automatico e picco recente del livello
   const prevC = new Float32Array(5);
   const od = [0, 1, 2, 3, 4].map(() => ({ m: 0, v: 0.01, last: -1, hit: false }));
   const counts = { voc: 0, hat: 0, all: 0 }; const rates = { voc: 0, hat: 0, all: 0 };
   // tempo e orologio
-  let cand = 0, candN = 0, mConf = 0, mBeat = 0, disagree = 0, lastEst = 0, P = 0.5, next = 0, bigErr = 0, prevBeatT = 0;
+  let cand = 0, candN = 0, mConf = 0, mBeat = 0, disagree = 0, lastB = 0, steady = 0, lastEst = 0, P = 0.5, next = 0, bigErr = 0, prevBeatT = 0;
   // battiti, battute
   let beats = [], bars = [], curChroma = new Float32Array(12), barOffset = 0;
   let simM = 0.5, simV = 0.03, lastChangeBar = -99, lastDropBeat = -999, lastSurgeBar = -99, lastReturnBar = -99, lastBuildBar = -99;
@@ -66,7 +75,7 @@ const Ears = (() => {
 
   function resetSong() {
     S.bpm = 0; S.locked = false; S.musical = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
-    cand = 0; candN = 0; mConf = 0; mBeat = 0; disagree = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
+    cand = 0; candN = 0; mConf = 0; mBeat = 0; disagree = 0; lastB = 0; steady = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
     simM = 0.5; simV = 0.03; barOffset = 0; downAcc = [0, 0, 0, 0]; prevBeatT = 0; resetFeatures();
     rates.voc = 0; rates.hat = 0; rates.all = 0;
   }
@@ -78,6 +87,7 @@ const Ears = (() => {
     const live = () => { if (ctx !== c) { const e = new Error('avvio sostituito'); e.superseded = true; throw e; } };
     try {
       input = ctx.createGain(); input.gain.value = mode === 'mic' ? S.sens : 1;
+      input.channelCount = 1; input.channelCountMode = 'explicit';   // mono: se il suono arriva solo sul canale destro si sente lo stesso
       analyser = ctx.createAnalyser(); analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0.25;
       input.connect(analyser);
       const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
@@ -95,9 +105,12 @@ const Ears = (() => {
       for (let i = 0; i < fd.length; i++) { const f = i * binHz; eqMap[i] = (f < 40 || f > 12000) ? -1 : clamp(Math.floor(Math.log(f / 40) / Math.log(300) * 16), 0, 15); }
       flLo = Math.ceil(1000 / binHz); flHi = Math.floor(6000 / binHz);
       if (mode === 'mic') {
-        const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: demoName ? { ideal: demoName } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
         if (ctx !== c) st.getTracks().forEach(t => t.stop());
         live(); stream = st;
+        const tr = st.getAudioTracks()[0]; S.device = tr.label || '';
+        // microfono staccato o preso da un'altra app
+        tr.addEventListener('ended', () => { if (stream === st) { stop(); emit('ended', { mic: true }); } });
         ctx.createMediaStreamSource(stream).connect(input);     // mai verso le casse: niente larsen
       } else if (mode === 'screen') {
         // l'audio che suona sul computer (scheda di Chrome, o tutto il sistema su Windows e ChromeOS):
@@ -128,15 +141,29 @@ const Ears = (() => {
     if (demo) { demo.stop(); demo = null; }
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (ctx) { ctx.close().catch(() => {}); }
-    ctx = null; node = null; analyser = null; S.running = false; S.mode = null; ref = 0; lvl = 0; resetSong();
+    ctx = null; node = null; analyser = null; S.running = false; S.mode = null; ref = 0; lvl = 0; auto = 1; env = 0; S.deadFor = 0; S.device = ''; resetSong();
   }
 
-  function setSens(v) { S.sens = v; if (S.mode === 'mic' && input) input.gain.value = v; }
+  function setSens(v) { S.sens = v; if (S.mode === 'mic' && input) input.gain.value = v * auto; }
+  // telefono bloccato, chiamata o cambio di app: il browser sospende l'audio e non sempre lo riprende da solo
+  function wake() { if (ctx && S.running && ctx.state !== 'running') ctx.resume().catch(() => {}); }
+
+  function autoGain() {
+    env = Math.max(lvl, env * 0.9977);       // scende in ~4 s: le pause tra le note non fanno salire il volume
+    const l = env / S.sens;
+    let k = 1;
+    if (l < AUTO_LEVEL && auto < AUTO_MAX && !S.locked) k = 1.0116;    // ~10 dB al secondo
+    else if (l > 3 * AUTO_LEVEL && auto > 1) k = 1 / 1.0116;
+    if (k === 1) return;
+    k = clamp(auto * k, 1, AUTO_MAX) / auto; auto *= k;
+    ref *= k; lvl *= k; env *= k;            // le soglie relative non devono accorgersene
+    input.gain.value = S.sens * auto;
+  }
 
   // ------------------------------------------------ ogni 10 ms
   function onHop(t, e) {
     hops++;
-    S.rms = e[0];
+    S.rms = e[0]; S.deadFor = e[0] < 1e-6 ? S.deadFor + 0.01 : 0;
     const loud = e[0] > GATE;
     // "c'è musica": livello smussato (~0,2 s) sopra la soglia fissa e sopra il 15% del livello della musica.
     // Il riferimento segue la musica mentre suona; nel silenzio scende piano (dimezza in ~3 minuti),
@@ -144,6 +171,7 @@ const Ears = (() => {
     lvl += (e[0] - lvl) * 0.05;
     const music = lvl > Math.max(GATE, QUIET * ref);
     ref = music ? ref + (e[0] - ref) * 0.001 : ref * 0.99996;
+    if (S.mode === 'mic') autoGain();
     const nv = [0, 0, 0, 0, 0];
     for (let b = 0; b < 5; b++) { const c = Math.log1p(800 * e[b]); nv[b] = Math.max(0, c - prevC[b]); prevC[b] = c; }
     tnov[w] = nv[1] + 0.6 * nv[2] + 0.5 * nv[4];     // cassa + rullante + charleston, niente voce
@@ -234,7 +262,8 @@ const Ears = (() => {
     // Le medie partono da zero: un ritmo netto passa la soglia in pochi secondi, un inizio di frase regolare no
     mConf += (conf - mConf) * 0.1; mBeat += (beatP - mBeat) * 0.1;
     const m = Math.max(mConf, mBeat);
-    S.musical = !TUNE.voiceGate || m >= (S.locked ? STILL_MUSICAL : MUSICAL);
+    steady = lastB && Math.abs(b / lastB - 1) < 0.03 ? steady + 1 : 0; lastB = b;
+    S.musical = !TUNE.voiceGate || (steady >= STEADY && m >= STEADY_MUSICAL) || m >= (S.locked ? STILL_MUSICAL : MUSICAL);
     if (!S.locked) {
       if (conf < 0.06) return;
       if (cand && Math.abs(b / cand - 1) < 0.03) candN++; else { cand = b; candN = 1; }
@@ -496,6 +525,6 @@ const Ears = (() => {
   }
   function phase(t) { return S.locked ? clamp(1 - (next - t) / P, 0, 0.999) : 0; }
 
-  return { S, LOG, TUNE, on, start, stop, setSens, tick, vtime, phase, scores, debug: () => ({ cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
+  return { S, LOG, TUNE, on, start, stop, setSens, wake, tick, vtime, phase, scores, debug: () => ({ auto, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
 })();
 window.Ears = Ears;

@@ -404,7 +404,8 @@ function updateDom(t) {
   const Wd = WORLDS[Game.worldId], v = Game.visit;
   $('place').textContent = Director.trans && Director.trans.stage === 'travel' ? `in ${VEHICLES[Director.trans.via].name}` : (Wd ? Wd.name : '--');
   $('coins').textContent = Game.collected;
-  $('lvl').style.width = (clamp(S.rms / 0.12) * 100).toFixed(0) + '%';
+  $('lvl').style.width = (clamp(1 + Math.log10(S.rms / 0.3 + 1e-9) / 2.5) * 100).toFixed(0) + '%';
+  if (S.mode === 'mic' && !S.locked && Auto.view === 'clock') setStatus(micStatus(S));
   const d = $('dbg'); d.style.display = dbgOn ? 'block' : 'none';
   if (dbgOn) {
     const D = Ears.debug(), F = D.F, sc = S.scores;
@@ -416,22 +417,52 @@ function updateDom(t) {
   }
 }
 
+// l'orologio resta finché il ritmo non è agganciato: intanto si dice cosa sente il microfono
+function micStatus(S) {
+  const name = S.device ? ` “${S.device}”` : '';
+  if (S.deadFor > 2) return `Dal microfono${name} arriva silenzio totale: è muto o bloccato. Se ne hai un altro sceglilo qui sopra, oppure controlla il permesso del microfono nelle impostazioni di sistema.`;
+  if (S.quietFor > 3) return `Il microfono${name} è acceso ma non sente quasi niente: alza la musica o avvicinati alla cassa. In cuffia il microfono non può sentire.`;
+  return `Sento qualcosa dal microfono${name}: cerco il ritmo, di solito servono 10-15 secondi.`;
+}
+
+// ---------------------------------------------------------------- scelta del microfono
+// i nomi si vedono solo dopo il permesso, quindi il menu compare quando l'ascolto è partito
+let micId = ''; try { micId = localStorage.getItem('8pm-mic') || ''; } catch (e) { /* memoria del browser bloccata */ }
+async function listMics() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  const list = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'audioinput' && d.deviceId);
+  $('micBox').hidden = Ears.S.mode !== 'mic' || list.length < 2;
+  $('micSel').replaceChildren(...list.map((d, i) => new Option(d.label || `Microfono ${i + 1}`, d.deviceId)));
+  const cur = list.find(d => d.label === Ears.S.device); if (cur) $('micSel').value = cur.deviceId;
+}
+$('micSel').onchange = e => {
+  micId = e.target.value; try { localStorage.setItem('8pm-mic', micId); } catch (err) { /* come sopra */ }
+  begin('mic');
+};
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listMics);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) Ears.wake(); });
+addEventListener('pointerdown', () => Ears.wake());
+// telefoni e tablet non sanno catturare l'audio interno: niente pulsante
+if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { $('btnPc').hidden = true; $('pcHint').textContent = 'Il telefono sente solo la musica della stanza: falla suonare da una cassa o da un altro dispositivo, non dal telefono stesso.'; }
+
 async function begin(mode, demo) {
   $('err').textContent = '';
   try {
-    await Ears.start(mode, demo);
+    await Ears.start(mode, mode === 'mic' ? micId : demo);
+    listMics();
     $('overlay').style.display = 'none';
     Clock.fNext = 0; Director.init();
     setStatus(mode === 'mic' ? 'In ascolto: fai partire la musica vicino al computer…' : mode === 'screen' ? 'Ascolto l\'audio del computer: fai partire la musica, anche in cuffia.' : `Demo: ${Demo.TRACKS[demo].name} BPM.`);
   } catch (e) {
     if (e.superseded) return;
-    if (mode === 'screen') { $('err').textContent = e.noAudio ? 'Non è arrivato audio: nella finestra di Chrome scegli una scheda (o "Schermo intero" su Windows) e attiva "Condividi audio".' : e.name === 'NotAllowedError' ? 'Condivisione annullata.' : `Non riesco a catturare l'audio del computer (${e.message || e.name || e}).`; return; }
+    if (mode === 'screen') { $('err').textContent = e.noAudio ? 'Non è arrivato audio: nella finestra di Chrome scegli una scheda (o "Schermo intero") e attiva "Condividi audio".' : e.name === 'NotAllowedError' ? 'Condivisione annullata.' : `Non riesco a catturare l'audio del computer (${e.message || e.name || e}).`; setStatus($('err').textContent); return; }
     $('err').textContent = mode === 'mic' ? `Non riesco ad accedere al microfono (${e.name || e}). Controlla i permessi del browser e riprova.` : `Errore audio: ${e.message || e}`;
+    setStatus($('err').textContent);   // sul telefono il riquadro è piccolo: l'errore si legge anche sotto
   }
 }
 $('btnMic').onclick = () => begin('mic');
 $('btnPc').onclick = () => begin('screen');
-Ears.on('ended', () => { Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus('Condivisione dell\'audio interrotta.'); });
+Ears.on('ended', d => { Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus(d.mic ? 'Il microfono si è scollegato: premi di nuovo “Avvia microfono”.' : 'Condivisione dell\'audio interrotta.'); });
 document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => begin('demo', b.dataset.demo));
 $('btnStop').onclick = () => { Ears.stop(); Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus('Fermato.'); };
 $('btnNew').onclick = () => { Game.look = randomLook(); Game.burst(CX, GROUND - 10, ['#ffffff'], 20, 30); Game.emote('!'); };

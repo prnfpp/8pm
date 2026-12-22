@@ -41,6 +41,14 @@ SPLIT=dispari node tools/bench/eval.js /percorso/dati
 
 Con brani da 30 s l'"uno" ha pochi secondi per assestarsi: in una canzone intera di 3-4 minuti va meglio di quanto misurato qui.
 
+## Musica con le voci sopra
+
+`festa.js` mescola ai brani un brusio di 8 voci a vari livelli e misura quante volte aggancia. `brusio.js` prova solo le voci: ogni modifica alle soglie va controllata con tutti e due.
+
+```bash
+node tools/bench/festa.js /percorso/dati/genres /percorso/voci 10
+```
+
 ## Il modello dell'"uno"
 
 `train.js` allena i pesi `DW` di `estimateDownbeat()` in `js/ears.js`:

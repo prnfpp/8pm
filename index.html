@@ -24,6 +24,8 @@
   #overlay p { margin:0; max-width:560px; line-height:1.5; font-size:14px; color:#d9d3ee; }
   #overlay .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
   #overlay small { color:var(--dim); font-size:12px; }
+  /* telefono: il riquadro è basso, restano solo i pulsanti */
+  @media (max-width:600px) { #overlay { gap:8px; padding:8px; } #overlay h2, #overlay p { display:none; } #overlay small { font-size:11px; } body.cornice #overlay p { display:block; } }
   #err { color:#ff8080; font-size:13px; min-height:1em; }
   button { font:inherit; font-weight:700; font-size:14px; padding:10px 16px; background:var(--accent); color:#1a1430;
     border:0; box-shadow:4px 4px 0 #7a4f00; cursor:pointer; letter-spacing:1px; }
@@ -50,6 +52,8 @@
   .meter { display:block; height:12px; margin-top:6px; background:#0d0b1a; border:2px solid #2a2545; }
   .meter i { display:block; height:100%; width:0; background:linear-gradient(90deg,#4caf50,#ffcc3d 70%,#ff4a4a); }
   #controls { width:min(100%,960px); display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  [hidden] { display:none !important; }
+  #micSel { font:inherit; max-width:220px; background:var(--panel); color:var(--fg); border:2px solid #2a2545; padding:4px; }
   #controls label { font-size:13px; color:var(--dim); display:flex; gap:8px; align-items:center; }
   #status { width:min(100%,960px); font-size:13px; color:#d9d3ee; min-height:1.4em; }
   #dbg { width:min(100%,960px); font-size:11px; color:#9f9; background:#000; padding:8px; margin:0; display:none; white-space:pre-wrap; }
@@ -69,7 +73,7 @@
 </head>
 <body>
 <canvas id="intro" role="img" aria-label="8PM"></canvas>
-<script src="js/logo.js?v=25"></script>
+<script src="js/logo.js?v=26"></script>
 <h1><img src="logo.svg" alt="8PM"></h1>
 <div id="wrap">
   <canvas id="game" width="320" height="180"></canvas>
@@ -79,7 +83,7 @@
     <h2><img src="logo.svg" alt="8PM"></h2>
     <p>Fai partire una canzone vicino al computer. Il personaggio viaggia per il mondo a tempo di musica: città, deserti, Luna, Marte, fondali… e quando sente un riff, un ritornello o un drop si mette a ballare nello stile del genere.</p>
     <div class="row"><button id="btnMic">▶ AVVIA MICROFONO</button><button id="btnPc" class="secondary">♫ AUDIO DEL COMPUTER</button></div>
-    <small>Con le cuffie usa "Audio del computer": scegli la scheda dove suona la musica (o lo schermo intero su Windows) e attiva "Condividi audio".</small>
+    <small id="pcHint">Il microfono sente solo la musica che esce dalle casse. Se la musica suona su questo computer, meglio "Audio del computer": scegli la scheda dove suona (o lo schermo intero) e attiva "Condividi audio".</small>
     <small>oppure prova un brano demo (sintetico):</small>
     <div class="row">
       <button class="secondary small" data-demo="edm">ELETTRONICA 124</button>
@@ -106,6 +110,7 @@
   <button id="btnDance" class="secondary small">BALLA ORA!</button>
   <button id="btnTrip" class="secondary small">CAMBIA MONDO</button>
   <label>Sensibilità <input type="range" id="sens" min="0.5" max="8" step="0.1" value="2"></label>
+  <label id="micBox" hidden>Microfono <select id="micSel"></select></label>
   <button id="btnStop" class="secondary small">FERMA</button>
   <a href="scuola.html" class="small" style="color:var(--accent);font-size:13px">SCUOLA DI BALLO →</a>
 </div>
@@ -113,20 +118,20 @@
 <pre id="dbg"></pre>
 <p class="hint">Tasti: <b>P</b> auto / palco / avventura / orologio · <b>F</b> schermo intero · <b>Invio</b> drop manuale · <b>spazio</b> balla · <b>N</b> nuovo personaggio · <b>V</b> cambia mondo · <b>D</b> dati di analisi. Se la barra del microfono resta bassa, alza la sensibilità. Con le cuffie il microfono non sente la musica: usa le casse oppure “Audio del computer”.</p>
 
-<script src="js/util.js?v=25"></script>
-<script src="js/demo.js?v=25"></script>
-<script src="js/ears.js?v=25"></script>
-<script src="js/character.js?v=25"></script>
-<script src="js/dances.js?v=25"></script>
-<script src="js/worlds.js?v=25"></script>
-<script src="js/events.js?v=25"></script>
-<script src="js/vehicles.js?v=25"></script>
-<script src="js/director.js?v=25"></script>
-<script src="js/cast.js?v=25"></script>
-<script src="js/stage.js?v=25"></script>
-<script src="js/hourglass.js?v=25"></script>
-<script src="js/game.js?v=25"></script>
-<script src="js/auto.js?v=25"></script>
-<script src="js/cornice.js?v=25"></script>
+<script src="js/util.js?v=26"></script>
+<script src="js/demo.js?v=26"></script>
+<script src="js/ears.js?v=26"></script>
+<script src="js/character.js?v=26"></script>
+<script src="js/dances.js?v=26"></script>
+<script src="js/worlds.js?v=26"></script>
+<script src="js/events.js?v=26"></script>
+<script src="js/vehicles.js?v=26"></script>
+<script src="js/director.js?v=26"></script>
+<script src="js/cast.js?v=26"></script>
+<script src="js/stage.js?v=26"></script>
+<script src="js/hourglass.js?v=26"></script>
+<script src="js/game.js?v=26"></script>
+<script src="js/auto.js?v=26"></script>
+<script src="js/cornice.js?v=26"></script>
 </body>
 </html>

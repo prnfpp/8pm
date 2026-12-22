@@ -10,7 +10,7 @@ const { Worker, isMainThread, workerData, parentPort } = require('worker_threads
 const os = require('os');
 const { run, readWav } = require('./sim.js');
 
-const DUR = 90, LEVEL = 0.1;
+const DUR = 90, LEVEL = +process.env.LIVELLO || 0.1;   // LIVELLO=0.001 MIC=1: voci lontane, dal percorso del microfono
 const CASES = {
   continuo: { voices: 1, gap: 0.3 },
   pause: { voices: 1, gap: 3.5 },          // più di 2,5 s: ogni pausa chiude la "canzone" e l'analisi riparte da zero
@@ -41,7 +41,7 @@ function compose(files, c, seed) {
 async function prova(files, name, i) {
   const est = [];
   let on = 0, last = 0;
-  const r = await run(compose(files, CASES[name], 7919 * i + 13), { hook: e => {
+  const r = await run(compose(files, CASES[name], 7919 * i + 13), { noTick: true, mic: !!process.env.MIC, hook: e => {
     e.on('est', d => est.push([+d.t.toFixed(1), +d.b.toFixed(1), +d.conf.toFixed(3), +d.beatP.toFixed(3)]));
     e.on('silence', () => est.push(null));
     e.on('beat', () => { const t = e.S.lastBeatT; if (t - last < 1.2) on += t - last; last = t; });

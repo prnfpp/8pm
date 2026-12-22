@@ -18,6 +18,8 @@ if (/[?&]cornice\b/.test(location.search)) {
     ov.onclick = () => { ov.onclick = null; tryStart(); };
   };
   tryStart();
+  // microfono staccato: nessuno è lì a premere, si riprova da soli
+  Ears.on('ended', () => { ov.style.display = 'none'; setTimeout(tryStart, 3000); });
   // lo schermo non deve spegnersi
   if (navigator.wakeLock) {
     const lock = () => navigator.wakeLock.request('screen').catch(() => {});

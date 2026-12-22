@@ -110,20 +110,26 @@ function loadEars(sr) {
     globalThis.registerProcessor = (n, c) => { globalThis.__proc = c; };
     (new Function('registerProcessor','AudioWorkletProcessor','sampleRate', 'return (function(){' + WORKLET_SRC + '})()'))(globalThis.registerProcessor, globalThis.AudioWorkletProcessor, ${sr});
     globalThis.Ears = Ears;`, sandbox);
-  return { sandbox, Ctx };
+  return { sandbox, Ctx, Node };
 }
 
 // Fa girare un file (o un segnale già pronto, { sr, x }); ritorna i battiti emessi: { t, inBar, locked }
+// opts.mic: passa dal percorso del microfono; opts.noTick: salta lo spettro (note e genere), che non serve al tempo
 async function run(file, opts = {}) {
   const { sr, x } = typeof file === 'string' ? readWav(file) : file;
-  const { sandbox, Ctx } = loadEars(sr);
+  const { sandbox, Ctx, Node } = loadEars(sr);
   const E = sandbox.Ears;
   const beats = [], events = [];
   E.on('beat', d => beats.push({ t: E.S.lastBeatT, inBar: d.inBar, bpm: E.S.bpm }));
   for (const ev of ['lock', 'tempo', 'resync', 'drop', 'riff', 'section', 'genre']) E.on(ev, d => events.push({ ev, t: Ctx.last.currentTime, ...d }));
   if (opts.hook) opts.hook(E);
   if (process.env.TUNE) Object.assign(E.TUNE, JSON.parse(process.env.TUNE));
-  await E.start('demo', 'file');
+  if (opts.mic) {
+    const track = { label: 'finto', addEventListener() {}, stop() {} };
+    sandbox.navigator = { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track], getAudioTracks: () => [track] }) } };
+    Ctx.prototype.createMediaStreamSource = function () { return sandbox.__input = new Node(this); };
+  }
+  await E.start(opts.mic ? 'mic' : 'demo', 'file');
   const ctx = Ctx.last, input = sandbox.__input, node = ctx.nodes.find(n => n.proc), an = ctx.nodes.find(n => n.getFloatFrequencyData);
   const tickEvery = Math.round(sr / 60 / 128) || 1;   // un "frame" ogni ~1/60 s
   input.render = () => { const r = new Float32Array(128), o = ctx.frame * 128; for (let k = 0; k < 128; k++) r[k] = o + k < x.length ? x[o + k] : 0; return r; };
@@ -131,7 +137,7 @@ async function run(file, opts = {}) {
   for (let f = 0; f < blocks; f++) {
     ctx.frame = f;
     an.out(); node.out();
-    if (f % tickEvery === 0) E.tick();
+    if (!opts.noTick && f % tickEvery === 0) E.tick();
   }
   return { beats, events, dur: x.length / sr, S: E.S };
 }
