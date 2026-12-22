@@ -16,7 +16,7 @@ function setup() {
   const env = {
     now: 0,
     Ears: {
-      S: { running: true, locked: false, quietFor: 1, P: 0.5, building: false, breakdown: false },
+      S: { running: true, locked: false, musical: false, quietFor: 1, P: 0.5, building: false, breakdown: false },
       LOG: [], vtime: () => env.now,
       on: (ev, f) => { (handlers[ev] = handlers[ev] || []).push(f); },
     },
@@ -37,9 +37,9 @@ function setup() {
   // fa passare `secs` secondi a 10 tick al secondo; `each` aggiorna lo stato dell'analisi a ogni tick
   const run = (secs, each) => { for (let i = 0; i < secs * 10; i++) { env.now += 0.1; if (each) each(); A.tick(0.1); } };
   const emit = (ev, d) => (handlers[ev] || []).forEach(f => f(d));
-  const music = () => { S.quietFor = 0; S.locked = true; };
-  const noise = () => { S.quietFor = 0; S.locked = false; };   // c'è suono, ma nessun ritmo agganciato
-  const quiet = () => { S.quietFor += 0.1; S.locked = false; };
+  const music = () => { S.quietFor = 0; S.locked = S.musical = true; };
+  const noise = () => { S.quietFor = 0; S.locked = S.musical = false; };   // c'è suono, ma nessun ritmo agganciato
+  const quiet = () => { S.quietFor += 0.1; S.locked = S.musical = false; };
   return { A, S, env, run, emit, music, noise, quiet };
 }
 
@@ -76,7 +76,7 @@ test('quando la musica finisce si torna all\'orologio', () => {
   assert.strictEqual(A.view, 'clock');
 });
 
-test('voce o brusio senza ritmo non svegliano Otto', () => {
+test('senza un ritmo agganciato resta sull\'orologio', () => {   // che le voci non aggancino lo prova ears.test.js
   const { A, run, noise } = setup();
   run(300, noise);
   assert.strictEqual(A.view, 'clock');
@@ -93,6 +93,19 @@ test('finita la musica, il brusio della stanza riporta all\'orologio e non lo ri
   assert.strictEqual(A.view, 'clock');
   run(1, music);                      // riparte la musica e il ritmo si aggancia: si sveglia
   assert.strictEqual(A.view, 'adventure');
+});
+
+test('se il ritmo agganciato non si ripete più (era una voce) si torna all\'orologio', () => {
+  const { A, S, run, music, emit } = setup();
+  run(4, music); emit('lock');
+  const voice = () => { S.quietFor = 0; S.locked = true; S.musical = false; };   // agganciato, ma non è musica
+  run(28, voice);                     // un break può durare tanto: fino a 30 s si aspetta
+  assert.notStrictEqual(A.view, 'clock');
+  run(4, voice);
+  assert.strictEqual(A.view, 'clock');
+  assert.strictEqual(A.reason, 'non è musica');
+  run(120, voice);
+  assert.strictEqual(A.view, 'clock');
 });
 
 test('il drop porta subito sul palco', () => {

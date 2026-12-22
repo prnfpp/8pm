@@ -1,0 +1,1 @@
+Due frasi dal corpus [LibriSpeech](https://www.openslr.org/12) (V. Panayotov, G. Chen, D. Povey, S. Khudanpur), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), convertite da FLAC a WAV. Servono a `ears.test.js`: sono frasi che con il vecchio filtro facevano agganciare un ritmo.
