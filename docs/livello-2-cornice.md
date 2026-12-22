@@ -12,15 +12,15 @@ Otto va in **avventura** quando "sta capendo" la musica e sul **palco** quando l
 | Situazione | Vista | Regola |
 |---|---|---|
 | Nessun suono | Orologio | All'avvio e dopo 20 s di silenzio |
-| La musica parte | Avventura | Suono quasi continuo per 3 s |
-| Cerca il tempo | Avventura | Finché il BPM non si aggancia |
+| La musica parte | Avventura | Quando si aggancia un ritmo che si ripete, spesso 6–12 s dopo l'inizio del brano |
+| Cerca il tempo | Avventura | Se il BPM si perde (per esempio dopo un silenzio), finché non si riaggancia |
 | Cerca il riff | Avventura | Dall'aggancio fino al primo riff o ritornello, al massimo 24 battute |
 | Cambio di canzone o di tempo | Avventura | 8 battute dopo un cambio di BPM, 15 s dopo un cambio di genere |
 | Pausa | Avventura | Più di 1 s di silenzio |
 | Build-up o break | Avventura | Finché aspetta il drop |
 | Drop | Palco | Subito, senza attese |
 | Tutto il resto | Palco | Al massimo 60 s di fila, poi almeno 20 s di avventura |
-| Non è musica | Orologio | Dopo 30 s senza un ritmo agganciato (voci, rumore). Da lì il solo rumore non lo risveglia più: serve un ritmo o prima un silenzio |
+| Non è musica | Orologio | Dopo 30 s senza un ritmo che si ripete (voci, rumore), anche se il BPM era agganciato. Per risvegliarlo serve di nuovo un ritmo |
 
 Ogni vista resta almeno 6 s, per non sfarfallare. Il limite dei 60 s non taglia un drop in corso: aspetta che finisca.
 
@@ -79,7 +79,7 @@ Se il browser non ottiene il microfono, la cornice mostra "Tocca lo schermo per 
 
 1. **Il conto alla rovescia 4-3-2-1 va provato su brani veri.** Ora compare anche in avventura e le frasi si contano dal primo battito senza bassi del break, a blocchi di 4 battute. Parte solo se qualcosa sta salendo (acuti in crescita o build-up riconosciuto); se il drop non arriva riprova al massimo una volta, su un confine di 8 battute. Sul demo elettronico il 4-3-2-1 cade esatto sul drop in tutte le prove; sugli altri tre demo non parte mai a vuoto. Restano da verificare i break lunghi con pad e niente riser, e i break che iniziano con un fill a metà battuta.
 2. **All'inizio di ogni canzone il palco arriva tardi.** Aggancio del tempo più ricerca del riff fanno 20–45 s di avventura. In un DJ set mixato, dove le canzoni cambiano spesso, Otto starà più in avventura che sul palco. Le soglie (24 battute per il riff, 8 battute dopo un cambio di tempo) vanno provate su un set vero.
-3. **In negozio una conversazione sveglia Otto.** Le voci non agganciano un ritmo, quindi dopo 30 s torna all'orologio e non si risveglia finché il rumore continua, ma per quei 30 s Otto è sveglio. Se dà fastidio si può chiedere più tempo di suono prima del risveglio, al prezzo di perdere l'inizio delle canzoni.
+3. **In negozio una conversazione può ancora svegliare Otto, ma di rado.** Succede soprattutto con frasi staccate da pause (4 prove su 14 nel banco del brusio). Alla prima pausa lunga il ritmo si sgancia e dopo 30 s torna l'orologio. Se dà fastidio si alza `MUSICAL` in `js/ears.js`, al prezzo di svegliarsi più tardi, o mai, con blues e rock.
 4. **Formato della cornice.** Tutto è disegnato in 16:9. Una cornice quadrata o verticale (più "quadro" da parete) richiede di ridisegnare le scene: va deciso prima di lavorare all'arte del livello 3.
 5. **Luminosità di notte.** In camera da letto un orologio luminoso disturba. Manca una regolazione per fascia oraria.
 

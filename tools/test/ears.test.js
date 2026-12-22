@@ -1,0 +1,43 @@
+'use strict';
+// Test del filtro contro le voci (js/ears.js): il parlato vero non aggancia, un ritmo con la cassa sì.
+// Uso: node --test tools/test/*.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('path');
+const { run, readWav } = require('../bench/sim.js');
+
+const lockOf = r => (r.events.find(e => e.ev === 'lock') || {}).t || null;
+const voices = ['2277-149896-0030', '2277-149897-0017'].map(f => readWav(path.join(__dirname, 'voci', f + '.wav')));
+
+// le due frasi con una pausa da 3,5 s dopo ognuna: ogni pausa fa ripartire l'analisi da zero
+function talk() {
+  const sr = voices[0].sr, gap = Math.round(3.5 * sr);
+  const x = new Float32Array(voices.reduce((n, v) => n + v.x.length + gap, 0));
+  let p = 0; for (const v of voices) { x.set(v.x, p); p += v.x.length + gap; }
+  return { sr, x };
+}
+// cassa in 4/4 con un colpo di rumore in levare
+function beat(bpm, secs) {
+  const sr = 16000, x = new Float32Array(secs * sr), P = 60 / bpm;
+  let seed = 1; const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
+  for (let i = 0; i < x.length; i++) {
+    const t = i / sr, k = t % P, h = (t + P / 2) % P;
+    x[i] = 0.3 * Math.sin(2 * Math.PI * 55 * k) * Math.exp(-k * 14) + 0.05 * noise() * Math.exp(-h * 60);
+  }
+  return { sr, x };
+}
+
+test('il parlato con pause non aggancia un ritmo', async () => {
+  assert.strictEqual(lockOf(await run(talk())), null);
+});
+
+test('un ritmo con la cassa aggancia entro 10 s al BPM giusto', async () => {
+  const r = await run(beat(124, 14)), t = lockOf(r);
+  assert.ok(t && t < 10, `aggancio a ${t}`);
+  assert.ok(Math.abs(r.S.bpm - 124) < 2, `BPM ${r.S.bpm}`);
+});
+
+test('con voiceGate spento (scuola di ballo) il filtro non ferma niente', async () => {
+  const r = await run(talk(), { hook: E => { E.TUNE.voiceGate = false; } });
+  assert.ok(lockOf(r), 'queste frasi agganciano senza filtro: se no il primo test non prova nulla');
+});

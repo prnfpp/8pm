@@ -58,6 +58,23 @@ node tools/bench/train.js /tmp/recs.json /tmp/pesi.json
 
 Con `SPLIT=pari` allena solo sui brani pari, per misurare poi sui dispari. Senza, allena su tutto: è la versione nella pagina.
 
+## Voci e brusio
+
+`brusio.js` controlla che il parlato non faccia agganciare un ritmo. Prende una cartella di frasi in WAV a 16 bit, tutte alla stessa frequenza, e ne compone prove da 90 s: parlato continuo, parlato con pause, brusio di 4 e di 8 voci.
+
+```bash
+node tools/bench/brusio.js /percorso/voci 14
+```
+
+Le voci usate per tarare `MUSICAL` e `STILL_MUSICAL` vengono da FLEURS italiano (`google/fleurs` su Hugging Face, `data/it_it/audio/dev.tar.gz`, le prime 160 in ordine di nome) e da LibriSpeech dev-clean; quelle per la verifica sono le 160 di FLEURS successive. Vanno convertite prima, per esempio con `ffmpeg -i frase.wav -ac 1 -ar 32000 -sample_fmt s16 voci/frase.wav`.
+
+| Agganci a vuoto, voci di verifica | Prima | Ora |
+|---|---|---|
+| Parlato continuo | 12 su 14 | 0 su 14 |
+| Parlato con pause di 3,5 s | 14 su 14 | 4 su 14 |
+| Brusio di 4 voci | 3 su 14 | 0 su 14 |
+| Brusio di 8 voci | 2 su 14 | 0 su 14 |
+
 ## La scelta del BPM
 
 `collect_tempo.js` salva le autocorrelazioni usate per stimare il tempo, con il BPM vero; `train_tempo.js` allena i pesi `TEMPO_W` di `js/ears.js`.

@@ -12,7 +12,7 @@ const Auto = {
 
   // soglie, in secondi
   STANDBY: 20,      // silenzio prima di tornare all'orologio
-  NOT_MUSIC: 30,    // 30 s senza un ritmo agganciato: era voce o rumore, si torna all'orologio
+  NOT_MUSIC: 30,    // 30 s senza un ritmo che si ripete: era voce o rumore, si torna all'orologio
   PAUSE: 1,         // un buco di silenzio più lungo di così è una pausa
   STAGE_MAX: 60,    // palco al massimo 60 s di fila
   COOL: 20,         // poi almeno 20 s di avventura
@@ -50,16 +50,17 @@ const Auto = {
     if (!S.running) return this.show('clock', 'microfono spento');
 
     if (this.view === 'clock') {
-      // si sveglia solo con un ritmo agganciato (~6-10 s dopo l'inizio del brano): chi parla non lo sveglia
-      if (S.locked && S.quietFor === 0) {
+      // si sveglia solo con un ritmo agganciato (spesso 6-12 s dopo l'inizio del brano, di più con poca cassa): chi parla non lo sveglia
+      if (S.locked && S.musical && S.quietFor === 0) {
         this.lockedT = t; this.foundRiff = false;
         this.show('adventure', 'inizio musica');
       }
       return;
     }
     if (S.quietFor > this.STANDBY) return this.show('clock', 'silenzio');
-    if (S.locked) this.lockedT = t;
-    if (t - this.lockedT > this.NOT_MUSIC) { return this.show('clock', 'non è musica'); }
+    // l'aggancio da solo non basta: se era una voce, dopo un po' il ritmo non si ripete più
+    if (S.locked && S.musical) this.lockedT = t;
+    if (t - this.lockedT > this.NOT_MUSIC) return this.show('clock', 'non è musica');
 
     // palco al massimo 60 s di fila
     // (se è appena arrivato un drop si aspetta che finisca: tagliarlo a metà è il momento peggiore)

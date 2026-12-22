@@ -8,6 +8,7 @@ const video = $('video'), skel = $('skel'), sg = skel.getContext('2d');
 const otto = $('otto'), og = otto.getContext('2d'); og.imageSmoothingEnabled = false;
 const look = randomLook();
 
+Ears.TUNE.voiceGate = false;   // qui la musica c'è di sicuro: il filtro contro le voci farebbe solo perdere battiti
 let landmarker = null, source = null, running = false;
 let frames = [], beats = [], recording = false, recFrames = [], recBeats = [], recFrom = 0, recStart = 0;
 const REC_MAX = 300;   // registrazione al massimo 5 minuti

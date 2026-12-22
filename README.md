@@ -59,7 +59,7 @@ I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e 
 - `js/demo.js`: brani demo sintetici.
 - `scuola.html`, `js/scuola.js`, `js/pose2otto.js`: scuola di ballo e traduzione dei punti del corpo nelle pose di Otto.
 - `tools/bench/`: banco di prova dell'analisi su brani veri annotati a mano.
-- `tools/test/`: test della regia automatica (`node --test tools/test/*.test.js`).
+- `tools/test/`: test della regia automatica e del filtro contro le voci (`node --test tools/test/*.test.js`).
 
 ## Limiti noti
 
@@ -67,5 +67,5 @@ I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e 
 - Sull'"uno" nella house i numeri sono incerti: non esistono brani house con l'"uno" annotato a mano, il riferimento è automatico. Il modello oggi fa poco meglio del caso.
 - Il demo sintetico "Rap 88" viene agganciato a 176, il doppio: sui brani hip hop veri invece il BPM è giusto nel 92% dei casi.
 - Torna all'orologio quando la musica finisce anche se la stanza non è muta: il brusio conta come silenzio se è almeno 16 dB sotto il livello della musica appena sentita (provato con rumore rosa a -20 dB dopo brani GTZAN). Un rumore più forte, a -17 dB o meno, tiene ancora sveglio Otto.
-- Voce e brusio non svegliano Otto: dall'orologio si esce solo quando il tempo è agganciato, e per agganciare serve un ritmo che si ripete per qualche secondo (cassa, o rullante e charleston). Provato con parlato da audiolibri e brusio di 4 e 8 voci registrate (anche con bicchieri), 60 s ciascuno: nessun aggancio. Il prezzo: Otto si sveglia 6-10 s dopo l'inizio del brano; sugli estratti GTZAN da 30 s il blues, il rock e il country con poca cassa agganciano più tardi o non agganciano (battiti-F 58→55, BPM giusto 65→62%). Con musica e chiacchiere allo stesso volume aggancia 7 brani su 16; con la musica 6 dB sopra le voci 12 su 16.
+- Voce e brusio svegliano Otto di rado: dall'orologio si esce solo quando il tempo è agganciato, e per agganciare serve un ritmo che si ripete per qualche secondo (cassa, o rullante e charleston). Provato con `tools/bench/brusio.js` su voci mai usate per tarare (FLEURS italiano, 56 prove da 90 s): nessun aggancio con parlato continuo e brusio di 4 e 8 voci, 4 prove su 14 con frasi staccate da pause di 3,5 s. Se una voce aggancia, Otto torna all'orologio alla prima pausa lunga o quando il ritmo non si ripete più da 30 s. Il prezzo: su 120 estratti GTZAN da 30 s aggancia il 74% (prima l'86%), a metà dei casi entro 11 s (prima 6); blues, rock, jazz e classica sono i più penalizzati. Non è ancora rimisurato con le annotazioni (battiti-F, BPM giusto). La soglia è `MUSICAL` in `js/ears.js`: più alta vuol dire meno voci e meno blues.
 - Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È tarato solo sul demo elettronico.

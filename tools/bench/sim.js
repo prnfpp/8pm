@@ -113,9 +113,9 @@ function loadEars(sr) {
   return { sandbox, Ctx };
 }
 
-// Fa girare un file; ritorna i battiti emessi: { t, inBar, locked }
+// Fa girare un file (o un segnale già pronto, { sr, x }); ritorna i battiti emessi: { t, inBar, locked }
 async function run(file, opts = {}) {
-  const { sr, x } = readWav(file);
+  const { sr, x } = typeof file === 'string' ? readWav(file) : file;
   const { sandbox, Ctx } = loadEars(sr);
   const E = sandbox.Ears;
   const beats = [], events = [];
