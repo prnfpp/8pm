@@ -13,7 +13,7 @@ if (/[?&]cornice\b/.test(location.search)) {
     if (Ears.S.running) { ov.style.display = 'none'; return; }
     // senza permesso o senza gesto dell'utente: un tocco sullo schermo fa partire il microfono
     // (#err resta: begin() ci scrive l'errore del microfono)
-    ov.innerHTML = '<h2>8PM</h2><p>Tocca lo schermo per accendere l\'ascolto.</p><div id="err"></div>';
+    ov.innerHTML = '<h2><img src="logo.svg" alt="8PM"></h2><p>Tocca lo schermo per accendere l\'ascolto.</p><div id="err"></div>';
     ov.style.display = 'flex';
     ov.onclick = () => { ov.onclick = null; tryStart(); };
   };
