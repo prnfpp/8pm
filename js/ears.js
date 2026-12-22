@@ -282,7 +282,13 @@ const Ears = (() => {
     steady = lastB && Math.abs(b / lastB - 1) < 0.03 ? steady + 1 : 0; lastB = b;
     classic = (steady >= STEADY && m >= STEADY_MUSICAL) || m >= (S.locked ? STILL_MUSICAL : MUSICAL);
     S.musical = !TUNE.voiceGate || classic || (S.locked && mq >= KEEP_Q);
-    if (netLeads()) { disagree = 0; return; }
+    if (netLeads()) {
+      // sotto i 72 BPM la rete di solito sta contando un battito su due: se l'analisi classica vede il doppio
+      // per 8 stime di fila, si raddoppia (tarato sulla metà pari di GTZAN e su un sesto di GiantSteps)
+      disagree = 0;
+      if (steady >= 8 && S.bpm < 72 && Math.abs(b / S.bpm / 2 - 1) < 0.04) { const half = next - P / 2; lock(2 * S.bpm, t, true, half > t ? half : next); }
+      return;
+    }
     if (!S.locked) {
       if (conf < 0.06) return;
       if (cand && Math.abs(b / cand - 1) < 0.03) candN++; else { cand = b; candN = 1; }
@@ -337,7 +343,7 @@ const Ears = (() => {
       if (!hand && downAcc[o1] > downAcc[barOffset] + 1) barOffset = o1;
     }
     // l'inseguitore vede un altro tempo o un'altra fase, e per 3 s ha ragione lui
-    const off = Math.abs(wrap(hn - next + P / 2, P) - P / 2), other = Math.abs(hp / P - 1) > 0.06;
+    const off = Math.abs(wrap(hn - next + P / 2, P) - P / 2), other = Math.abs(hp / P - 1) > 0.06 && Math.abs(hp / P / 2 - 1) > 0.06;
     dis = (other || off > 0.2 * P) && qH > Math.max(LOCK_Q, nq + 0.1) ? dis + st : Math.max(0, dis - 2 * st);
     if (dis > 3) { dis = 0; if (other) lock(60 / hp, hopT, true, hn); else { next = hn; while (next < hopT) next += P; pend = []; downAcc = [0, 0, 0, 0]; emit('resync'); } }
   }
