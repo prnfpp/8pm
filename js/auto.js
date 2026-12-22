@@ -1,17 +1,16 @@
 'use strict';
 // ---------------------------------------------------------------- regia automatica della cornice
 // Tre viste: orologio (standby), avventura, palco.
-// - Niente musica: orologio a sabbia.
+// - Niente musica: orologio. Si sveglia solo quando l'analisi aggancia un ritmo: voce e brusio non bastano.
 // - Avventura quando Otto "sta capendo": la musica è appena partita, è cambiata canzone o tempo,
 //   c'è una pausa, sta cercando il riff, c'è un build-up o un break e aspetta il drop.
 // - Palco nel resto del tempo, al massimo 60 secondi di fila; poi un giro di avventura e si torna sul palco.
 const Auto = {
   pref: 'auto',                 // auto | stage | adventure | clock (gli ultimi tre sono manuali)
   view: 'clock', since: 0, reason: 'standby',
-  loudAcc: 0, lockedT: 0, hold: false, lockT: 0, foundRiff: false, searchUntil: 0, coolUntil: 0,
+  lockedT: 0, lockT: 0, foundRiff: false, searchUntil: 0, coolUntil: 0,
 
   // soglie, in secondi
-  WAKE: 3,          // suono quasi continuo per svegliarsi dall'orologio
   STANDBY: 20,      // silenzio prima di tornare all'orologio
   NOT_MUSIC: 30,    // 30 s senza un ritmo agganciato: era voce o rumore, si torna all'orologio
   PAUSE: 1,         // un buco di silenzio più lungo di così è una pausa
@@ -51,17 +50,16 @@ const Auto = {
     if (!S.running) return this.show('clock', 'microfono spento');
 
     if (this.view === 'clock') {
-      this.loudAcc = S.quietFor === 0 ? this.loudAcc + dt : Math.max(0, this.loudAcc - 2 * dt);
-      // dopo un "non è musica" il solo rumore non basta più: serve un ritmo agganciato (o prima un silenzio)
-      if (this.loudAcc > this.WAKE && (!this.hold || S.locked)) {
-        this.loudAcc = 0; this.lockedT = t; this.hold = false; this.foundRiff = false;
+      // si sveglia solo con un ritmo agganciato (~6-10 s dopo l'inizio del brano): chi parla non lo sveglia
+      if (S.locked && S.quietFor === 0) {
+        this.lockedT = t; this.foundRiff = false;
         this.show('adventure', 'inizio musica');
       }
       return;
     }
     if (S.quietFor > this.STANDBY) return this.show('clock', 'silenzio');
     if (S.locked) this.lockedT = t;
-    if (t - this.lockedT > this.NOT_MUSIC) { this.hold = true; return this.show('clock', 'non è musica'); }
+    if (t - this.lockedT > this.NOT_MUSIC) { return this.show('clock', 'non è musica'); }
 
     // palco al massimo 60 s di fila
     // (se è appena arrivato un drop si aspetta che finisca: tagliarlo a metà è il momento peggiore)
@@ -84,7 +82,7 @@ const Auto = {
   onTempo() { const t = this.now(); this.lockT = t; this.foundRiff = false; this.searchUntil = t + 8 * 4 * this.P(); },
   onGenre(first) { if (first) return; const t = this.now(); this.foundRiff = false; this.lockT = t; this.searchUntil = t + 15; },
   onRiff() { this.foundRiff = true; },
-  onSilence() { this.foundRiff = false; this.hold = false; },
+  onSilence() { this.foundRiff = false; },
   onDrop(src) {
     // il drop è il momento del palco: si entra subito, senza aspettare
     this.foundRiff = true; this.searchUntil = 0; this.coolUntil = 0;
