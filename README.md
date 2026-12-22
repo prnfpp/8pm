@@ -47,6 +47,7 @@ I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e 
 
 ## Struttura
 
+- `logo.svg`, `js/logo.js`: logo fermo e logo animato, che si vede solo all'apertura.
 - `js/ears.js`: analisi audio (AudioWorklet a bande, tempo, battito, battute, riff, build-up, drop, genere).
 - `js/stage.js`: modalità palco.
 - `js/hourglass.js`: orologio con parata e clessidra da un'ora.

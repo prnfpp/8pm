@@ -17,13 +17,6 @@ const Hourglass = (() => {
     8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
     9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
   };
-  // font piccolo 3×5 per la scritta in basso
-  const SMALL = { 8: '111101111101111', P: '110101110100100', M: '101111111101101', ' ': '000000000000000' };
-  function text(g, s, x, y, col, k = 1) {
-    s = String(s).toUpperCase(); g.fillStyle = col;
-    for (let i = 0; i < s.length; i++) { const m = SMALL[s[i]] || SMALL[' ']; for (let p = 0; p < 15; p++) if (m[p] === '1') g.fillRect(x + (i * 4 + p % 3) * k, y + Math.floor(p / 3) * k, k, k); }
-  }
-  const textW = (s, k = 1) => (String(s).length * 4 - 1) * k;
 
   const q = new URLSearchParams(location.search);
   // ?minuto=5 accorcia il minuto a 5 secondi (e l'ora a 5 minuti), per vedere i cambi senza aspettare
@@ -120,8 +113,6 @@ const Hourglass = (() => {
       cg.clearRect(0, 0, 24, 30); drawChar(cg, 12 - 3, 26, pose, look, clockT);
       g.imageSmoothingEnabled = false; g.drawImage(cv, Math.round(x - 24), top - 52 + 2, 48, 60);
     });
-    const label = '8 PM';
-    text(g, label, (W - textW(label, 2)) / 2, 170, '#ffffff', 2);
   }
 
   function update(dt) { clockT += dt; sync(false); }

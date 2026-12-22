@@ -40,6 +40,7 @@ const Auto = {
   },
   cycle() { const o = ['auto', 'stage', 'adventure', 'clock']; this.setPref(o[(o.indexOf(this.pref) + 1) % o.length]); },
   label() {
+    $('clockLogo').hidden = this.view !== 'clock';
     const n = { stage: 'PALCO', adventure: 'AVVENTURA', clock: 'OROLOGIO' };
     $('btnMode').textContent = this.pref === 'auto' ? `AUTO: ${n[this.view]}` : `MODALITÀ: ${n[this.pref]}`;
   },
