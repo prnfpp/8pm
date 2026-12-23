@@ -12,7 +12,7 @@ Otto va in **avventura** quando "sta capendo" la musica e sul **palco** quando l
 | Situazione | Vista | Regola |
 |---|---|---|
 | Nessun suono | Orologio | All'avvio e dopo 20 s di silenzio |
-| La musica parte | Avventura | Quando si aggancia un ritmo che si ripete, spesso 6–12 s dopo l'inizio del brano |
+| La musica parte | Avventura | Quando YAMNet riconosce la musica (circa 8 s, anche senza cassa) o si aggancia un ritmo che si ripete, spesso 6–12 s dopo l'inizio del brano |
 | Cerca il tempo | Avventura | Se il BPM si perde (per esempio dopo un silenzio), finché non si riaggancia |
 | Cerca il riff | Avventura | Dall'aggancio fino al primo riff o ritornello, al massimo 24 battute |
 | Cambio di canzone o di tempo | Avventura | 8 battute dopo un cambio di BPM, 15 s dopo un cambio di genere |
@@ -58,7 +58,7 @@ Va però ritarata la sensibilità: oggi la soglia del silenzio e il guadagno son
 
 ### Avvio automatico (Raspberry Pi OS)
 
-Il sito va servito **in locale** sulla cornice, così funziona anche senza internet. `localhost` conta come indirizzo sicuro, quindi il microfono è permesso.
+Il sito va servito **in locale** sulla cornice, così funziona anche senza internet (con la cartella `yamnet/`, vedi README; senza, riconosce musica e generi peggio). `localhost` conta come indirizzo sicuro, quindi il microfono è permesso.
 
 ```bash
 cd ~/8pm && python3 -m http.server 8765

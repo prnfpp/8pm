@@ -1,7 +1,8 @@
 'use strict';
 // ---------------------------------------------------------------- regia automatica della cornice
 // Tre viste: orologio (standby), avventura, palco.
-// - Niente musica: orologio. Si sveglia solo quando l'analisi aggancia un ritmo: voce e brusio non bastano.
+// - Niente musica: orologio. Si sveglia quando YAMNet riconosce la musica (anche senza cassa) o quando l'analisi
+//   aggancia un ritmo che per YAMNet può essere musica: voce e brusio non bastano. Senza YAMNet conta solo il ritmo.
 // - Avventura quando Otto "sta capendo": la musica è appena partita, è cambiata canzone o tempo,
 //   c'è una pausa, sta cercando il riff, c'è un build-up o un break e aspetta il drop.
 // - Palco nel resto del tempo, al massimo 60 secondi di fila; poi un giro di avventura e si torna sul palco.
@@ -20,6 +21,8 @@ const Auto = {
   RIFF_BARS: 24,    // se in 24 battute non trova un riff, va sul palco lo stesso
 
   now() { return performance.now() / 1000; },
+  // un ritmo agganciato non vale se YAMNet è sicuro che non sia musica (una voce con pause regolari)
+  heard() { const S = Ears.S; return !!S.isMusic || (S.locked && S.musical && (S.music == null || S.music > 0.2)); },
   P() { return Ears.S.locked ? Ears.S.P : 0.5; },
 
   show(view, reason) {
@@ -51,8 +54,8 @@ const Auto = {
     if (!S.running) return this.show('clock', 'microfono spento');
 
     if (this.view === 'clock') {
-      // si sveglia solo con un ritmo agganciato (spesso 6-12 s dopo l'inizio del brano, di più con poca cassa): chi parla non lo sveglia
-      if (S.locked && S.musical && S.quietFor === 0) {
+      // YAMNet ci mette circa 8 s; il ritmo 6-12 s, di più con poca cassa. Chi parla non lo sveglia
+      if (this.heard() && S.quietFor === 0) {
         this.lockedT = t; this.foundRiff = false;
         this.show('adventure', 'inizio musica');
       }
@@ -60,7 +63,7 @@ const Auto = {
     }
     if (S.quietFor > this.STANDBY) return this.show('clock', 'silenzio');
     // l'aggancio da solo non basta: se era una voce, dopo un po' il ritmo non si ripete più
-    if (S.locked && S.musical) this.lockedT = t;
+    if (this.heard()) this.lockedT = t;
     if (t - this.lockedT > this.NOT_MUSIC) return this.show('clock', 'non è musica');
 
     // palco al massimo 60 s di fila

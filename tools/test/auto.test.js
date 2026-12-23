@@ -115,3 +115,19 @@ test('il drop porta subito sul palco', () => {
   emit('drop', {});
   assert.strictEqual(A.view, 'stage');
 });
+
+test('con YAMNet la musica senza ritmo (classica) sveglia Otto e lo tiene sveglio', () => {
+  const { A, S, run } = setup();
+  run(3, () => { S.quietFor = 0; S.music = 0.9; S.isMusic = true; });
+  assert.strictEqual(A.view, 'adventure');
+  run(120);
+  assert.strictEqual(A.view, 'adventure');
+});
+
+test('se per YAMNet non è musica, un ritmo agganciato per sbaglio non sveglia Otto', () => {
+  const { A, S, run, music } = setup();
+  run(60, () => { music(); S.music = 0.02; S.isMusic = false; });
+  assert.strictEqual(A.view, 'clock');
+  run(1, () => { music(); S.music = 0.35; });   // YAMNet è incerto (musica sotto le voci): decide il ritmo
+  assert.strictEqual(A.view, 'adventure');
+});

@@ -412,6 +412,7 @@ function updateDom(t) {
     d.textContent = `rms ${S.rms.toFixed(4)}  bpm ${S.bpm.toFixed(1)} ${S.locked ? 'agganciato' : 'libero'} conf ${S.conf.toFixed(2)} (cand ${D.cand.toFixed(1)}×${D.candN}, disaccordo ${D.disagree})  battito ${S.beat} battuta ${S.bar} offset ${D.barOffset}\n` +
       `bassi ${F.sub.toFixed(2)} acuti ${F.high.toFixed(3)} ruvidità ${F.flat.toFixed(2)} 4/4 ${F.ff.toFixed(2)} voce/s ${D.rates.voc.toFixed(1)} charleston/battito ${F.hatPB.toFixed(2)} colpi/s ${D.rates.all.toFixed(1)}\n` +
       `riff ${JSON.stringify(S.rep)} serie ${S.repStreak}  intensità ${S.intensity.toFixed(2)}  build ${S.building}\n` +
+      `YAMNet ${typeof Mente === 'undefined' || !Mente ? 'assente' : Mente.state + ` (${Mente.ms.toFixed(0)} ms)`}  musica ${S.music == null ? '-' : S.music.toFixed(2)}${S.isMusic ? ' sì' : ''}\n` +
       (sc ? 'generi: ' + Object.entries(sc).map(([k, v2]) => `${k} ${v2.toFixed(2)}`).join('  ') + '\n' : '') +
       `regista: ${Director.world} ${v ? v.time + '/' + v.weather : ''} attività ${Director.act ? Director.act.name : '-'} fino a battuta ${Director.actEndBar}  ballo ${Director.dance ? Director.dance.kind + '→' + Director.dance.endBar : '-'}  viaggio ${Director.trans ? Director.trans.via + '→' + Director.trans.dest + ' (' + Director.trans.stage + ')' : '-'}`;
   }
