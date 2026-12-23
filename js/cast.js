@@ -30,7 +30,7 @@ const CAST = {
 const castOf = world => Object.keys(CAST).filter(id => CAST[id].worlds.includes(world));
 
 // i passi del ballo dell'amico: gli stessi di Otto, ma una battuta su due il suo passo firma
-function friendRoutine(id, routine) { const sig = CAST[id].sig; return routine.map((m, i) => (i % 2 === 1 && MOVES[sig] ? sig : m)); }
+function friendRoutine(id, routine, genre) { if (genre === 'chill') return routine; const sig = CAST[id].sig; return routine.map((m, i) => (i % 2 === 1 && MOVES[sig] ? sig : m)); }
 
 const Friends = {
   cur: null, lastT: -99, met: (() => { try { return JSON.parse(localStorage.getItem('otto.amici') || '[]'); } catch (e) { return []; } })(),
@@ -79,8 +79,8 @@ const Friends = {
     else if (f.phase === 'out' && G.speedF < 0.2) pose = { a: ['down', 'wave'], l: 'stand', happy: true };
     else if (G.idle) { pose = { a: ['down', 'down'], l: 'sitFlat', h: 'nod' }; foot = GROUND + 4; }
     else if (G.dancing && G.dinfo && f.phase === 'with') {
-      if (f.danceBeat !== G.dinfo.startBeat || f.danceBars !== G.dinfo.bars) { f.danceBeat = G.dinfo.startBeat; f.danceBars = G.dinfo.bars; f.routine = friendRoutine(f.id, G.dinfo.routine); }
-      pose = dancePose(f.routine, (G.beat - G.dinfo.startBeat) + ph, G.dinfo.bars); foot -= pose.y || 0;
+      if (f.danceBeat !== G.dinfo.startBeat || f.danceBars !== G.dinfo.bars) { f.danceBeat = G.dinfo.startBeat; f.danceBars = G.dinfo.bars; f.routine = friendRoutine(f.id, G.dinfo.routine, G.dinfo.genre); }
+      pose = dancePose(f.routine, (G.beat - G.dinfo.startBeat) + ph, G.dinfo.bars, G.dinfo.genre); foot -= pose.y || 0;
     }
     else if (G.charge > 0) pose = { a: ['out', 'out'], l: 'crouch', dy: 3, h: 'down' };
     else if (G.act && G.act.type === 'rest' && f.phase === 'with') { pose = { a: ['down', 'down'], l: 'sitFlat', h: ph < 0.2 ? 'nod' : '' }; foot = GROUND + 4; }
@@ -115,8 +115,8 @@ const Friends = {
     if (!this.stageCv) { this.stageCv = document.createElement('canvas'); this.stageCv.width = 40; this.stageCv.height = 48; this.stageG = this.stageCv.getContext('2d'); }
     const sg = this.stageG;
     [[66, pair[0], false], [254, pair[1], true]].forEach(([cx, id, mirror]) => {
-      const r = friendRoutine(id, routine);
-      let pose = dancePose(r, (beat - rStart) + ph, rBars);
+      const r = friendRoutine(id, routine, Stage.rGenre);
+      let pose = dancePose(r, (beat - rStart) + ph, rBars, Stage.rGenre);
       if (mirror) pose = Object.assign({}, pose, { f: !pose.f, sx: -(pose.sx || 0) });
       sg.clearRect(0, 0, 40, 48);
       drawChar(sg, 20, 40 - (pose.y || 0), pose, CAST[id].look, t);

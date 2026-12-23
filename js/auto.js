@@ -96,7 +96,9 @@ const Auto = {
   onSilence() { this.foundRiff = false; },
   onDrop(src) {
     // il drop è il momento del palco: si entra subito, senza aspettare
-    this.foundRiff = true; this.searchUntil = 0; this.coolUntil = 0;
+    this.foundRiff = true;
+    if (sober()) return;          // un lento non ha drop: è un contrabbasso che rientra
+    this.searchUntil = 0; this.coolUntil = 0;
     if (this.pref !== 'auto' || this.view === 'clock' || this.view === 'theatre') return;
     if (this.view !== 'stage') { this.show('stage', 'drop'); Stage.drop(src); }
   },

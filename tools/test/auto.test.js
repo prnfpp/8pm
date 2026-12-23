@@ -28,6 +28,7 @@ function setup() {
     Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Teatro: env.Teatro, Math,
     performance: { now: () => env.now * 1000 },
     $: () => env.btn,
+    sober: () => env.Ears.S.genre === 'chill',
     setMode: stage => { env.Stage.on = stage; },
   };
   vm.createContext(sb);
@@ -144,4 +145,14 @@ test('la classica porta in teatro, ci resta tra un pezzo e l\'altro e ignora i d
   run(3, () => { music(); S.isMusic = true; S.scene = null; S.genre = 'elettronica'; });
   assert.notStrictEqual(A.view, 'theatre', 'con un altro genere si esce');
   run(8, classic); run(25, pause); assert.strictEqual(A.view, 'clock');
+});
+
+test('nel chill un drop non porta sul palco, con gli altri generi sì', () => {
+  for (const [genre, view] of [['chill', 'adventure'], ['elettronica', 'stage']]) {
+    const { A, S, run, music, emit } = setup();
+    S.genre = genre;
+    run(4, music);
+    emit('lock'); emit('drop', {});
+    assert.strictEqual(A.view, view, genre);
+  }
 });
