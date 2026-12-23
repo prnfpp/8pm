@@ -14,6 +14,7 @@ const Teatro = (() => {
   const PLAYERS = [[4, 'violin', 6, 10], [36, 'violin', 6, 10], [68, 'violin', 7, 11], [100, 'flute', 11, 15], [204, 'horn', 4, 8], [236, 'cello', 1, 5], [270, 'cello', 1, 5], [302, 'timpani', 0, 2]];
   const HAIR = ['#2b1b0e', '#9a9a9a', '#a0522d', '#1a1a1a', '#e8c547', '#6b3e1e', '#f2f2f2', '#1a1a1a'];
   const coupleCv = document.createElement('canvas'); coupleCv.width = 64; coupleCv.height = 40; const coupleG = coupleCv.getContext('2d');
+  const bowCv = document.createElement('canvas'); bowCv.width = 64; bowCv.height = 72; const bowG = bowCv.getContext('2d');
   const bandE = PLAYERS.map(() => 0), bow = PLAYERS.map((_, i) => i);
   let t = 0, beat = 0, ph0 = 0, fast = 0, slow = 0, peak = 0.02, loud = 0, swell = 0, light = 0.4, open = 0, floor = 0, quiet = 0, bowT = -99, played = 0, parts = [], turn = 0, hand = [...REST], left = [...REST], hit = 0;
 
@@ -131,13 +132,20 @@ const Teatro = (() => {
   }
   function otto(g) {
     const S = Ears.S, since = t - bowT, bowing = since < 7, look = dressFor(Game.look, 'frac');
-    let pose;
-    if (bowing) { const b = Math.sin(clamp((since % 3.4) / 2.2) * Math.PI); pose = { a: b > 0.35 ? [[4, 9], 'down'] : ['down', 'down'], l: 'stand', dy: Math.round(b * 3), h: b > 0.35 ? 'down' : '', happy: true }; }
-    else {
-      pose = { a: [left, hand], l: loud > 0.75 ? 'wide' : 'stand', h: hit > 0.5 && loud > 0.6 ? 'nod' : swell > 0.5 ? 'up' : '', y: 0, sx: 0, prop: 'baton', happy: loud > 0.5 || !S.running, f: false };
-      pose.dy = loud < 0.25 && S.running ? 1 : 0;
-    }
+    if (bowing) return inchino(g, since, look);
+    const pose = { a: [left, hand], l: loud > 0.75 ? 'wide' : 'stand', h: hit > 0.5 && loud > 0.6 ? 'nod' : swell > 0.5 ? 'up' : '', y: 0, sx: 0, prop: 'baton', happy: loud > 0.5 || !S.running, f: false };
+    pose.dy = loud < 0.25 && S.running ? 1 : 0;
     bigG.clearRect(0, 0, 64, 72); drawChar(bigG, 32, 64, pose, look, t);
+    g.imageSmoothingEnabled = false; g.drawImage(bigCv, 160 - 32 * SCALE, 144 - 64 * SCALE, 64 * SCALE, 72 * SCALE);
+  }
+  // inchino: le gambe restano ferme e il busto si piega dalla vita, giù, fermo un attimo e su, due volte
+  function inchino(g, since, look) {
+    const u = since % 3.4, ease = v => v * v * (3 - 2 * v), b = ease(clamp(u / 0.7)) * (1 - ease(clamp((u - 1.7) / 0.8)));
+    const HIP = 58, ang = Math.round(b * 8) / 8 * 1.15;           // a scatti, come il resto dei pixel
+    bigG.clearRect(0, 0, 64, 72); drawChar(bigG, 32, 64, { a: b > 0.2 ? ['down', [6, 10]] : ['down', 'down'], l: 'stand', happy: true }, look, t);
+    bowG.clearRect(0, 0, 64, 72); bowG.drawImage(bigCv, 0, 0, 64, HIP, 0, 0, 64, HIP);
+    bigG.clearRect(0, 0, 64, HIP - 1);
+    bigG.save(); bigG.translate(32, HIP - 1); bigG.rotate(ang); bigG.drawImage(bowCv, -32, 1 - HIP); bigG.restore();
     g.imageSmoothingEnabled = false; g.drawImage(bigCv, 160 - 32 * SCALE, 144 - 64 * SCALE, 64 * SCALE, 72 * SCALE);
   }
   function note(g, p) { g.globalAlpha = clamp(p.life); rect(g, p.x, p.y, 2, 7, '#ffe08a'); rect(g, p.x + 2, p.y, 3, 2, '#ffe08a'); rect(g, p.x - 2, p.y + 5, 4, 3, '#ffe08a'); g.globalAlpha = 1; }
