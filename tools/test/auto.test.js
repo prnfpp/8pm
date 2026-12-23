@@ -21,11 +21,11 @@ function setup() {
       on: (ev, f) => { (handlers[ev] = handlers[ev] || []).push(f); },
     },
     Stage: { on: false, bar: 0, dropUntil: 0, drop() {} },
-    Hourglass: { reset() {} },
+    Hourglass: { reset() {} }, Teatro: { enter() {} },
     btn: { textContent: '' },
   };
   const sb = {
-    Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Math,
+    Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Teatro: env.Teatro, Math,
     performance: { now: () => env.now * 1000 },
     $: () => env.btn,
     setMode: stage => { env.Stage.on = stage; },
@@ -130,4 +130,18 @@ test('se per YAMNet non è musica, un ritmo agganciato per sbaglio non sveglia O
   assert.strictEqual(A.view, 'clock');
   run(1, () => { music(); S.music = 0.35; });   // YAMNet è incerto (musica sotto le voci): decide il ritmo
   assert.strictEqual(A.view, 'adventure');
+});
+
+test('la classica porta in teatro, ci resta tra un pezzo e l\'altro e ignora i drop', () => {
+  const { A, S, run, music, quiet, emit } = setup();
+  const classic = () => { S.quietFor = 0; S.isMusic = true; S.music = 0.9; S.genre = 'chill'; S.scene = 'teatro'; };
+  run(8, classic); assert.strictEqual(A.view, 'theatre');
+  run(90, classic); assert.strictEqual(A.view, 'theatre');
+  emit('drop', {}); assert.strictEqual(A.view, 'theatre');
+  const pause = () => { quiet(); S.isMusic = false; S.scene = null; S.genre = null; };
+  run(10, pause); assert.strictEqual(A.view, 'theatre', 'durante gli applausi si resta');
+  run(5, classic); assert.strictEqual(A.view, 'theatre');
+  run(3, () => { music(); S.isMusic = true; S.scene = null; S.genre = 'elettronica'; });
+  assert.notStrictEqual(A.view, 'theatre', 'con un altro genere si esce');
+  run(8, classic); run(25, pause); assert.strictEqual(A.view, 'clock');
 });

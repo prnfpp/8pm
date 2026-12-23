@@ -21,7 +21,8 @@ const Clock = {
     while (t >= this.fNext) { this.fNext += this.fP; this.fBeat++; beatAny(this.fBeat % 4); }
   },
 };
-function beatAny(inBar) { Stage.track(inBar); if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
+const inTeatro = () => typeof Auto !== 'undefined' && Auto.view === 'theatre';
+function beatAny(inBar) { Stage.track(inBar); if (inTeatro()) return Teatro.onBeat(inBar); if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
 
 // ---------------------------------------------------------------- stato del gioco
 const Game = {
@@ -369,8 +370,8 @@ window.Game = Game;
 Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBar); });
 Ears.on('riff', d => Director.requestDance('riff', d.bars));
 Ears.on('return', d => Director.requestDance('return', d.bars));
-Ears.on('drop', d => { Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
-Ears.on('surge', d => Stage.on ? Stage.surge() : Director.requestDance('surge', d.bars));
+Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
+Ears.on('surge', d => inTeatro() ? null : Stage.on ? Stage.surge() : Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => Game.buildup());
 Ears.on('silence', () => Director.onSilence());
 Ears.on('lock', d => { setStatus(`Ritmo agganciato: ${d.bpm} BPM.`); Director.onLock(false); });
@@ -402,7 +403,7 @@ function updateDom(t) {
   $('bpm').textContent = S.locked ? Math.round(S.bpm) : (S.running ? '…' : '--');
   $('genre').textContent = S.genre ? GENRE_NAMES[S.genre] : (S.running ? 'in ascolto…' : '--');
   const Wd = WORLDS[Game.worldId], v = Game.visit;
-  $('place').textContent = Director.trans && Director.trans.stage === 'travel' ? `in ${VEHICLES[Director.trans.via].name}` : (Wd ? Wd.name : '--');
+  $('place').textContent = Auto.view === 'theatre' ? (S.waltz ? 'Sala da ballo' : 'Teatro') : Director.trans && Director.trans.stage === 'travel' ? `in ${VEHICLES[Director.trans.via].name}` : (Wd ? Wd.name : '--');
   $('coins').textContent = Game.collected;
   $('lvl').style.width = (clamp(1 + Math.log10(S.rms / 0.3 + 1e-9) / 2.5) * 100).toFixed(0) + '%';
   if (S.mode === 'mic' && !S.locked && Auto.view === 'clock') setStatus(micStatus(S));
@@ -412,7 +413,7 @@ function updateDom(t) {
     d.textContent = `rms ${S.rms.toFixed(4)}  bpm ${S.bpm.toFixed(1)} ${S.locked ? 'agganciato' : 'libero'} conf ${S.conf.toFixed(2)} (cand ${D.cand.toFixed(1)}×${D.candN}, disaccordo ${D.disagree})  battito ${S.beat} battuta ${S.bar} offset ${D.barOffset}\n` +
       `bassi ${F.sub.toFixed(2)} acuti ${F.high.toFixed(3)} ruvidità ${F.flat.toFixed(2)} 4/4 ${F.ff.toFixed(2)} voce/s ${D.rates.voc.toFixed(1)} charleston/battito ${F.hatPB.toFixed(2)} colpi/s ${D.rates.all.toFixed(1)}\n` +
       `riff ${JSON.stringify(S.rep)} serie ${S.repStreak}  intensità ${S.intensity.toFixed(2)}  build ${S.building}\n` +
-      `YAMNet ${typeof Mente === 'undefined' || !Mente ? 'assente' : Mente.state + ` (${Mente.ms.toFixed(0)} ms)`}  musica ${S.music == null ? '-' : S.music.toFixed(2)}${S.isMusic ? ' sì' : ''}\n` +
+      `YAMNet ${typeof Mente === 'undefined' || !Mente ? 'assente' : Mente.state + ` (${Mente.ms.toFixed(0)} ms)`}  musica ${S.music == null ? '-' : S.music.toFixed(2)}${S.isMusic ? ' sì' : ''}  scena ${S.scene || '-'}  3/4 ${typeof Mente !== 'undefined' && Mente && Mente.meter != null ? Mente.meter.toFixed(3) : '-'}${S.waltz ? ' valzer' : ''}\n` +
       (sc ? 'generi: ' + Object.entries(sc).map(([k, v2]) => `${k} ${v2.toFixed(2)}`).join('  ') + '\n' : '') +
       `regista: ${Director.world} ${v ? v.time + '/' + v.weather : ''} attività ${Director.act ? Director.act.name : '-'} fino a battuta ${Director.actEndBar}  ballo ${Director.dance ? Director.dance.kind + '→' + Director.dance.endBar : '-'}  viaggio ${Director.trans ? Director.trans.via + '→' + Director.trans.dest + ' (' + Director.trans.stage + ')' : '-'}`;
   }
@@ -501,6 +502,7 @@ function frame() {
   try {
     Ears.tick(); Auto.tick(dt);
     if (Auto.view === 'clock') { Hourglass.update(dt); Hourglass.render(g); }
+    else if (Auto.view === 'theatre') { Clock.update(t); Teatro.update(dt); Teatro.render(g); }
     else { Clock.update(t); Game.update(t, dt); Game.render(t); }
     updateDom(t);
   }

@@ -121,7 +121,8 @@ Per ogni genere: i passi veri, come diventano in 8-bit e cosa manca.
 
 - **Passi veri**: per la classica, il balletto preso con ironia (*plié*, *piroetta*, *arabesque*, il direttore d'orchestra); per il jazz, lo schiocco di dita e il *soft shoe*.
 - **In 8-bit**: il direttore d'orchestra con la bacchetta è l'idea più riconoscibile e simpatica per la classica.
-- **Mancano**: gamba tesa all'indietro (arabesque), oggetto "bacchetta".
+- **Fatto**: Otto direttore d'orchestra, con frac e bacchetta (`js/teatro.js`).
+- **Manca**: gamba tesa all'indietro (arabesque).
 - **Tempo**: lento, segue le frasi più che il battito.
 
 ## Cosa serve disegnare
@@ -137,7 +138,7 @@ Le pose nuove, in ordine di quanti generi sbloccano:
 | Piede alzato e battuto (stomp) | Techno, dubstep, country |
 | Gamba tesa di lato o dietro | House (skate), classica, swing |
 | Braccio piegato a gomito | Techno, hip hop |
-| Mani a cuore, corna, bacchetta | Trance, rock, classica |
+| Mani a cuore, corna | Trance, rock |
 
 ## Come lo impara Otto: la scuola di ballo
 

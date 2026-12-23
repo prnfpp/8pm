@@ -1,13 +1,13 @@
 'use strict';
 // ---------------------------------------------------------------- regia automatica della cornice
-// Tre viste: orologio (standby), avventura, palco.
+// Quattro viste: orologio (standby), avventura, palco, teatro (la classica: Otto dirige, js/teatro.js).
 // - Niente musica: orologio. Si sveglia quando YAMNet riconosce la musica (anche senza cassa) o quando l'analisi
 //   aggancia un ritmo che per YAMNet può essere musica: voce e brusio non bastano. Senza YAMNet conta solo il ritmo.
 // - Avventura quando Otto "sta capendo": la musica è appena partita, è cambiata canzone o tempo,
 //   c'è una pausa, sta cercando il riff, c'è un build-up o un break e aspetta il drop.
 // - Palco nel resto del tempo, al massimo 60 secondi di fila; poi un giro di avventura e si torna sul palco.
 const Auto = {
-  pref: 'auto',                 // auto | stage | adventure | clock (gli ultimi tre sono manuali)
+  pref: 'auto',                 // auto | stage | adventure | theatre | clock (gli ultimi quattro sono manuali)
   view: 'clock', since: 0, reason: 'standby',
   lockedT: 0, lockT: 0, foundRiff: false, searchUntil: 0, coolUntil: 0,
 
@@ -30,7 +30,8 @@ const Auto = {
     const was = this.view;
     this.view = view; this.since = this.now(); this.reason = reason;
     if (view === 'clock') Hourglass.reset();
-    else if (was === 'clock' || (view === 'stage') !== Stage.on) setMode(view === 'stage');
+    else if (view === 'theatre') { Stage.on = false; Teatro.enter(); }
+    else if (was === 'clock' || was === 'theatre' || (view === 'stage') !== Stage.on) setMode(view === 'stage');
     this.label();
     Ears.LOG.push({ ev: 'view', view, reason, t: +Ears.vtime().toFixed(2) });
   },
@@ -41,10 +42,10 @@ const Auto = {
     else this.show(p, 'manuale');
     this.label();
   },
-  cycle() { const o = ['auto', 'stage', 'adventure', 'clock']; this.setPref(o[(o.indexOf(this.pref) + 1) % o.length]); },
+  cycle() { const o = ['auto', 'stage', 'adventure', 'theatre', 'clock']; this.setPref(o[(o.indexOf(this.pref) + 1) % o.length]); },
   label() {
     $('clockLogo').hidden = this.view !== 'clock';
-    const n = { stage: 'PALCO', adventure: 'AVVENTURA', clock: 'OROLOGIO' };
+    const n = { stage: 'PALCO', adventure: 'AVVENTURA', theatre: 'TEATRO', clock: 'OROLOGIO' };
     $('btnMode').textContent = this.pref === 'auto' ? `AUTO: ${n[this.view]}` : `MODALITÀ: ${n[this.pref]}`;
   },
 
@@ -65,6 +66,11 @@ const Auto = {
     // l'aggancio da solo non basta: se era una voce, dopo un po' il ritmo non si ripete più
     if (this.heard()) this.lockedT = t;
     if (t - this.lockedT > this.NOT_MUSIC) return this.show('clock', 'non è musica');
+
+    // teatro: ci si entra quando YAMNet è sicuro che sia classica. Tra un pezzo e l'altro si resta (inchino e applausi);
+    // si esce quando la musica che suona è di sicuro un'altra cosa
+    if (S.scene === 'teatro') return this.show('theatre', 'classica');
+    if (this.view === 'theatre' && (S.quietFor > 0 || !S.genre || !this.heard())) return;
 
     // palco al massimo 60 s di fila
     // (se è appena arrivato un drop si aspetta che finisca: tagliarlo a metà è il momento peggiore)
@@ -91,7 +97,7 @@ const Auto = {
   onDrop(src) {
     // il drop è il momento del palco: si entra subito, senza aspettare
     this.foundRiff = true; this.searchUntil = 0; this.coolUntil = 0;
-    if (this.pref !== 'auto' || this.view === 'clock') return;
+    if (this.pref !== 'auto' || this.view === 'clock' || this.view === 'theatre') return;
     if (this.view !== 'stage') { this.show('stage', 'drop'); Stage.drop(src); }
   },
 };

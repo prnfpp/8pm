@@ -64,6 +64,7 @@ function dressFor(look, outfit) {
   if (outfit === 'parka') Object.assign(L, { top: 'parka', bottom: 'pants', hood: true, acc: L.acc === 'scarf' ? 'scarf' : 'none' });
   if (outfit === 'diver') Object.assign(L, { mask: true, acc: 'none' });
   if (outfit === 'sunhat') Object.assign(L, { sunhat: true, acc: ['cap', 'capBack', 'beanie', 'bandana'].includes(L.acc) ? 'none' : L.acc });
+  if (outfit === 'frac') Object.assign(L, { top: 'frac', topColor: '#262138', pattern: 'none', bottom: 'pants', bottomColor: '#1c1829', shoes: '#050508', acc: 'none', sunhat: false, mask: false });
   if (outfit === 'raincoat') Object.assign(L, { top: 'raincoat', topColor: '#ffd400', pattern: 'none', rainHood: true, acc: ['cap', 'capBack', 'beanie', 'bandana', 'bow', 'flower'].includes(L.acc) ? 'none' : L.acc });
   return L;
 }
@@ -106,6 +107,7 @@ function drawCharSprite(p, L, t) {
     case 'tank': R(3, 6 + up, 6, 6, tc); R(3, 6 + up, 1, 1, skin); R(8, 6 + up, 1, 1, skin); break;
     case 'sweater': R(3, 6 + up, 6, 6, tc); R(4, 6 + up, 4, 1, td); R(4, 9 + up, 1, 1, td); R(7, 9 + up, 1, 1, td); break;
     case 'suit': R(3, 6 + up, 6, 6, tc); R(4, 7 + up, 2, 2, '#e53935'); R(6, 7 + up, 2, 1, '#1e88e5'); break;
+    case 'frac': R(3, 6 + up, 6, 6, tc); R(5, 6 + up, 2, 5, '#f2f2f2'); R(5, 6 + up, 2, 1, '#d8a23c'); R(4, 7 + up, 1, 3, '#453d62'); R(7, 7 + up, 1, 3, '#453d62'); R(2, 12 + up, 2, 3, tc); R(8, 12 + up, 2, 3, tc); break;
     case 'parka': R(2, 6 + up, 8, 6, tc); R(2, 8 + up, 8, 1, td); R(2, 10 + up, 8, 1, td); break;
     case 'raincoat': R(3, 6 + up, 6, 7, tc); R(5, 7 + up, 1, 1, '#333'); R(5, 9 + up, 1, 1, '#333'); break;
     default: R(3, 6 + up, 6, 6, tc);
@@ -155,7 +157,14 @@ function drawCharSprite(p, L, t) {
   if (p.prop === 'pin') { R(9, 9 + up, 6, 1, '#d9a066'); R(8, 9 + up, 1, 1, '#a8703a'); R(15, 9 + up, 1, 1, '#a8703a'); }
   if (p.prop === 'flag') { R(12, -6 + up, 1, 14, '#ccc'); R(13, -6 + up, 6, 4, '#e53935'); R(13, -4 + up, 6, 1, '#fff'); }
 
+  if (p.prop === 'baton' && Array.isArray(p.a[1])) { const [bx, by] = p.a[1], k = clamp((bx - 9) / 6); for (let i = 1; i < 8; i++) R(Math.round(bx + 1 + i * lerp(0.45, 0.8, k)), Math.round(by - i * lerp(0.9, 0.55, k)) + up, 1, 1, '#fff8e0'); }
+
   function arm(name, back) {
+    if (Array.isArray(name)) {           // braccio libero: [x, y] della mano, dal lato davanti (direttore d'orchestra)
+      const n = 8, S = back ? (L.top === 'frac' ? '#332d4a' : shade(sleeve, 0.7)) : L.top === 'frac' ? '#3d3658' : sleeve;
+      for (let i = 0; i <= n; i++) { const x = Math.round(lerp(9, name[0], i / n)), y = Math.round(lerp(6, name[1], i / n) + Math.sin(Math.PI * i / n) * 1.5); R(back ? 10 - x : x, y + up, 2, 2, i === n ? (back ? shade(skin, 0.8) : skin) : i === n - 1 ? '#f2f2f2' : S); }
+      return;
+    }
     for (const [x, y, w, h, k] of (ARMS[name] || ARMS.down)) {
       const X = back ? 12 - x - w : x;
       const col = k === 's' ? (back ? shade(sleeve, 0.7) : sleeve) : (back ? shade(skin, 0.8) : skin);

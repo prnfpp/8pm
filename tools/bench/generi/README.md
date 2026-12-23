@@ -91,6 +91,24 @@ Pagina intera in Chromium, 45 brani FMA di artisti mai visti e 6 registrazioni d
 | Techno e house | 2 su 12 | 11 su 12 |
 | Parlato: si sveglia | non misurato | 0 su 6 |
 
+### 8. Il teatro
+
+Quando entrare (`soglia_scena.py`, verifica incrociata, ascolto mic): probabilità di "classica" sopra 0,4 per 4 s di fila.
+
+| Soglia | Classica GTZAN / FMA | Valzer da ballo (lento / viennese) | Tango | Ambient | Jazz GTZAN / FMA | Techno, house, rock, hip hop |
+|---|---|---|---|---|---|---|
+| **0,4** | 97% / 74% | 64% / 55% | 50% | 16% | 10% / 10% | 0% |
+| 0,5 | 92% / 58% | 50% / 49% | 34% | 10% | 6% / 10% | 0% |
+| 0,6 | 76% / 38% | 35% / 45% | 12% | 8% | 0% / 6% | 0% |
+
+- Con brusio forte (6 dB sotto la musica) la classica scende a 72% / 34%, ma gli errori non aumentano.
+- Si esce sotto 0,1 per 6 s: il sipario si chiude per sbaglio nel 2% dei casi (6% con 0,2). Dopo un cambio di genere esce in 11 s (mediana); nel 9% dei casi non esce entro 25 s.
+- Valzer (`metro.js`, il codice della pagina, file originali senza passare dal microfono): con 29 s di ascolto e soglia 0,03 trova l'83% dei viennesi e il 68% dei lenti; tra gli altri balli sbaglia lo 0-2%, il tango l'8%. Sulla classica dice "valzer" nel 17% dei brani: senza etichette non si sa quanti siano davvero in 3/4.
+- Limite del metro: una batteria sintetica in 4/4 perfettamente regolare a 90 BPM viene presa per 3/4. Per questo si usa solo in teatro.
+- Pagina intera in Chromium: classica 6 su 6 in teatro (4 entro 13 s, le altre a 25 e 30 s), valzer da ballo 6 su 6 (coppie in 4), jazz 1 su 2, parlato 0 su 2; techno, house, rock e pop 0 su 8 (con l'uscita a 0,2, che non cambia l'ingresso).
+
+Non provato: stanza vera e Raspberry Pi 5.
+
 ## Rifare le prove
 
 Python con `ai-edge-litert numpy scipy scikit-learn soundfile remotezip pandas`; la forma della cartella dati è in testa a `estrai.py`.
