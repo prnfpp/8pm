@@ -5,10 +5,12 @@
 // fase del battito, battute, drop, riff/ritornelli e genere.
 const WORKLET_SRC = `
 class PGBands extends AudioWorkletProcessor {
-  constructor(){ super(); this.hop=Math.round(sampleRate*0.01); this.n=0; this.acc=new Float64Array(5); }
+  constructor(o){ super(); this.pcm=o&&o.processorOptions&&o.processorOptions.pcm?new Float32Array(4096):null; this.pn=0; this.hop=Math.round(sampleRate*0.01); this.n=0; this.acc=new Float64Array(5); }
   process(inputs){
     const chs=[]; let len=128;
     for(let b=0;b<5;b++){ const inp=inputs[b]; chs[b]=inp&&inp[0]; if(chs[b]) len=chs[b].length; }
+    // suono grezzo per YAMNet (js/mente.js), solo se qualcuno lo ascolta
+    if(this.pcm&&chs[0]) for(let i=0;i<len;i++){ this.pcm[this.pn++]=chs[0][i]; if(this.pn===4096){ this.port.postMessage({pcm:this.pcm.slice()}); this.pn=0; } }
     for(let i=0;i<len;i++){
       for(let b=0;b<5;b++){ const c=chs[b]; if(c){ const v=c[i]; this.acc[b]+=v*v; } }
       if(++this.n>=this.hop){ const e=new Array(5); for(let b=0;b<5;b++) e[b]=Math.sqrt(this.acc[b]/this.n); this.port.postMessage({t:currentTime+(i+1)/sampleRate, e}); this.acc.fill(0); this.n=0; }
@@ -38,6 +40,7 @@ const Ears = (() => {
     genre: null, rms: 0, intensity: 0.5, eq: new Float32Array(16), repStreak: 0, rep: null, quietFor: 0,
     scores: null, feat: null, lastBeatT: 0, nextBeatT: 0, P: 0.5, building: false, breakdown: false, breakBeats: 0, breakStart: -1, refBass: 0,
     deadFor: 0, device: '',      // secondi di silenzio digitale (microfono muto o bloccato), nome del microfono in uso
+    music: null, isMusic: false, // da YAMNet (js/mente.js): quanto sembra musica (null: non disponibile), e se lo è di sicuro
   };
   // parametri tarati sul banco di prova (tools/bench)
   const TUNE = { learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5, voiceGate: true };   // voiceGate: false dove si sa già che c'è musica (scuola)
@@ -45,7 +48,7 @@ const Ears = (() => {
   const handlers = {};
   const on = (ev, fn) => (handlers[ev] = handlers[ev] || []).push(fn);
   function emit(ev, data) {
-    if (ev !== 'onset' && ev !== 'beat' && ev !== 'bar' && ev !== 'rec' && ev !== 'ac' && ev !== 'est') LOG.push(Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(2) : 0, beat: S.beat, bar: S.bar }, data || {}));
+    if (ev !== 'onset' && ev !== 'beat' && ev !== 'bar' && ev !== 'rec' && ev !== 'ac' && ev !== 'est' && ev !== 'pcm') LOG.push(Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(2) : 0, beat: S.beat, bar: S.bar }, data || {}));
     if (LOG.length > 400) LOG.shift();
     (handlers[ev] || []).forEach(f => f(data || {}));
   }
@@ -69,12 +72,13 @@ const Ears = (() => {
   const F = {};
   let pendDrop = null;
   let loudTime = 0, musicRun = 0, songActive = false, genreLead = null, genreLeadSince = 0;
+  let heardAt = -99;           // ultimo giudizio di YAMNet
 
   function resetFeatures() { Object.assign(F, { sub: 0.35, high: 0.03, ff: 0.5, voc: 0.8, hatPB: 1, flat: 0.2, rate: 2, kickMax: 0.05 }); }
   resetFeatures();
 
   function resetSong() {
-    S.bpm = 0; S.locked = false; S.musical = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
+    S.bpm = 0; S.locked = false; S.musical = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.music = null; S.isMusic = false; heardAt = -99; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
     cand = 0; candN = 0; mConf = 0; mBeat = 0; disagree = 0; lastB = 0; steady = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
     simM = 0.5; simV = 0.03; barOffset = 0; downAcc = [0, 0, 0, 0]; prevBeatT = 0; resetFeatures();
     rates.voc = 0; rates.hat = 0; rates.all = 0;
@@ -92,12 +96,13 @@ const Ears = (() => {
       input.connect(analyser);
       const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
       await ctx.audioWorklet.addModule(url); live();
-      node = new AudioWorkletNode(ctx, 'pg-bands', { numberOfInputs: 5, numberOfOutputs: 1, outputChannelCount: [1] });
+      node = new AudioWorkletNode(ctx, 'pg-bands', { numberOfInputs: 5, numberOfOutputs: 1, outputChannelCount: [1],
+        processorOptions: { pcm: !!handlers.pcm && (mode === 'mic' || mode === 'screen') } });   // i demo sintetici restano alle regole tarate su di loro
       const mute = ctx.createGain(); mute.gain.value = 0; node.connect(mute).connect(ctx.destination);
       const mk = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
       const chains = [[], [mk('lowpass', 150, 0.7), mk('lowpass', 150, 0.7)], [mk('bandpass', 250, 0.9)], [mk('bandpass', 1400, 0.7)], [mk('highpass', 5000, 0.7)]];
       chains.forEach((ch, b) => { let prev = input; for (const f of ch) { prev.connect(f); prev = f; } prev.connect(node, 0, b); });
-      node.port.onmessage = ev => onHop(ev.data.t, ev.data.e);
+      node.port.onmessage = ev => { if (ev.data.pcm) emit('pcm', { x: ev.data.pcm, sr: c.sampleRate }); else onHop(ev.data.t, ev.data.e); };
       fd = new Float32Array(analyser.frequencyBinCount); binHz = ctx.sampleRate / analyser.fftSize;
       chLo = Math.ceil(110 / binHz); chHi = Math.floor(2000 / binHz); chMap = new Int8Array(chHi + 1);
       for (let i = chLo; i <= chHi; i++) { const midi = 69 + 12 * Math.log2(i * binHz / 440); chMap[i] = ((Math.round(midi) % 12) + 12) % 12; }
@@ -171,6 +176,7 @@ const Ears = (() => {
     lvl += (e[0] - lvl) * 0.05;
     const music = lvl > Math.max(GATE, QUIET * ref);
     ref = music ? ref + (e[0] - ref) * 0.001 : ref * 0.99996;
+    if (S.music != null && t - heardAt > 6) { S.music = null; S.isMusic = false; genreLead = null; }   // YAMNet si è fermato: si torna al solo ritmo
     if (S.mode === 'mic') autoGain();
     const nv = [0, 0, 0, 0, 0];
     for (let b = 0; b < 5; b++) { const c = Math.log1p(800 * e[b]); nv[b] = Math.max(0, c - prevC[b]); prevC[b] = c; }
@@ -491,13 +497,25 @@ const Ears = (() => {
     };
   }
   function genre() {
-    if (loudTime < 10 || !S.locked) return;
+    if (S.music != null || loudTime < 10 || !S.locked) return;    // con YAMNet il genere arriva da hear()
     const s = scores(); S.scores = s;
     let best = null; for (const k in s) if (best == null || s[k] > s[best]) best = k;
     const tn = ctx.currentTime;
     if (best !== genreLead) { genreLead = best; genreLeadSince = tn; }
     if (S.genre == null) { if (tn - genreLeadSince >= 4) setGenre(best); return; }
     if (best !== S.genre && s[best] - s[S.genre] > 0.25 && tn - genreLeadSince >= 20) setGenre(best);
+  }
+  // giudizio di YAMNet, circa uno al secondo: { music, isMusic, genres, n } (js/mente.js).
+  // Non serve il ritmo: vale anche per la classica o un brano senza cassa.
+  function hear(d) {
+    if (!ctx) return;
+    const tn = ctx.currentTime, s = d.genres;
+    heardAt = tn; S.music = d.music; S.isMusic = d.isMusic; S.scores = s;
+    if (!d.isMusic || d.n < 8) return;
+    let best = null; for (const k in s) if (best == null || s[k] > s[best]) best = k;
+    if (best !== genreLead) { genreLead = best; genreLeadSince = tn; }
+    if (S.genre == null) { if (s[best] > 0.3 && tn - genreLeadSince >= 2) setGenre(best); return; }
+    if (best !== S.genre && s[best] - s[S.genre] > 0.25 && tn - genreLeadSince >= 8) setGenre(best);
   }
   function setGenre(g) { S.genre = g; emit('genre', { genre: g }); }
 
@@ -525,6 +543,6 @@ const Ears = (() => {
   }
   function phase(t) { return S.locked ? clamp(1 - (next - t) / P, 0, 0.999) : 0; }
 
-  return { S, LOG, TUNE, on, start, stop, setSens, wake, tick, vtime, phase, scores, debug: () => ({ auto, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
+  return { S, LOG, TUNE, on, hear, start, stop, setSens, wake, tick, vtime, phase, scores, debug: () => ({ auto, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
 })();
 window.Ears = Ears;

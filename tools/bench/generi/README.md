@@ -1,6 +1,6 @@
 # Banco delle scene: Otto può riconoscere il tipo di musica?
 
-Prove fatte prima di scrivere le "scene" (direttore d'orchestra, club, valzer...). L'app non è stata modificata.
+Prove fatte prima di scrivere le "scene" (direttore d'orchestra, club, valzer...). "Oggi" è Otto col solo ritmo, com'era prima di `js/mente.js`.
 Il modello provato è **YAMNet** (Google, 521 classi di suoni, 4 MB), che gira nel browser con `@mediapipe/tasks-audio`.
 
 ## Dati
@@ -75,7 +75,21 @@ Brani da palco mandati per sbaglio in una scena: 6%. Senza soglia: 42%.
 ### 6. Tempi e peso
 
 - Prima scena giusta in circa 6-10 s; passaggio tra due scene in 10-12 s, ma nel 25-42% dei casi non avviene entro 30 s (`regia.py`, solo GTZAN e Ballroom).
-- Chromium: 3-8 ms per analisi, 25-37 ms con CPU rallentata 6 volte; una analisi al secondo. Modello 4 MB, motore MediaPipe 23 MB non compressi.
+- Chromium: 3-8 ms per analisi, 25-37 ms con CPU rallentata 6 volte; una analisi al secondo. Modello 4 MB, motore MediaPipe 23 MB, circa 6 MB da scaricare.
+
+### 7. Il modello che sta nella pagina
+
+`allena.py` allena 13 generi fini su media di 10 s e li somma nei 6 modi di ballare di Otto; `js/generi-pesi.js` è il risultato. Verifica incrociata, ascolto mic, brani da palco: 70% su GTZAN, 52% su FMA; techno 79%, house 66%, drum and bass 84%. Senza dare più peso ai generi da palco la techno scendeva al 53%.
+
+Pagina intera in Chromium, 45 brani FMA di artisti mai visti e 6 registrazioni di parlato:
+
+| | Solo ritmo (simulatore) | Con YAMNet (pagina vera) |
+|---|---|---|
+| Si sveglia | 35 su 45 | 43 su 45 |
+| Classica: si sveglia | 1 su 6 | 6 su 6 |
+| Genere giusto | 5 su 45 | 28 su 45 |
+| Techno e house | 2 su 12 | 11 su 12 |
+| Parlato: si sveglia | non misurato | 0 su 6 |
 
 ## Rifare le prove
 
