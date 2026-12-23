@@ -117,7 +117,7 @@ const Game = {
   startDance(genre, bars, kind) {
     this.dancing = true; this.jump = null;
     this.dinfo = { genre, bars, kind, startBeat: this.beat, routine: buildRoutine(genre, bars, Ears.S.intensity) };
-    if (kind === 'drop') { this.shake = 1; this.flash = 1; } else this.flash = 0.4;
+    if (kind === 'drop') { this.shake = 1; this.flash = 1; } else if (genre !== 'chill') this.flash = 0.4;
     this.charge = 0;
   },
   extendDance(n) { if (!this.dinfo) return; this.dinfo.routine = this.dinfo.routine.concat(buildRoutine(this.dinfo.genre, n, Ears.S.intensity)); this.dinfo.bars += n; },
@@ -181,7 +181,7 @@ const Game = {
     if (this.hop) { const u = clamp((t - this.hop.t0) / this.hop.dur); return { x: lerp(this.hop.x0, this.hop.x1, u), foot: lerp(this.hop.y0, this.hop.y1, u) - Math.sin(u * Math.PI) * 18, pose: { a: ['up', 'up'], l: 'tuck', happy: true } }; }
     if (this.hidden) return null;
     if (this.idle) return { x: CX, foot: GROUND + 4, pose: { a: ['down', 'down'], l: 'sitFlat', h: 'nod' } };
-    if (this.dancing && this.dinfo) { const p = dancePose(this.dinfo.routine, (this.beat - this.dinfo.startBeat) + ph, this.dinfo.bars); return { x: CX, foot: GROUND - (p.y || 0), pose: p }; }
+    if (this.dancing && this.dinfo) { const p = dancePose(this.dinfo.routine, (this.beat - this.dinfo.startBeat) + ph, this.dinfo.bars, this.dinfo.genre); return { x: CX, foot: GROUND - (p.y || 0), pose: p }; }
     if (this.charge > 0 && this.scene === 'world') return { x: CX, foot: GROUND, pose: { a: ['out', 'out'], l: 'crouch', dy: 3, h: 'down' } };
     const a = this.act, jy = this.jumpY(t), step = ph < 0.5;
     const walk = { a: [step ? 'down' : 'swing', step ? 'swing' : 'down'], l: step ? 'wide' : 'stand', h: ph < 0.15 ? 'nod' : '' };
@@ -370,9 +370,9 @@ window.Game = Game;
 Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBar); });
 Ears.on('riff', d => Director.requestDance('riff', d.bars));
 Ears.on('return', d => Director.requestDance('return', d.bars));
-Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance('drop', d.bars); });
+Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
 Ears.on('surge', d => inTeatro() ? null : Stage.on ? Stage.surge() : Director.requestDance('surge', d.bars));
-Ears.on('buildup', () => Game.buildup());
+Ears.on('buildup', () => { if (!sober()) Game.buildup(); });
 Ears.on('silence', () => Director.onSilence());
 Ears.on('lock', d => { setStatus(`Ritmo agganciato: ${d.bpm} BPM.`); Director.onLock(false); });
 Ears.on('tempo', d => { setStatus(`Cambio di tempo: ${d.bpm} BPM.`); Director.onLock(true); });

@@ -52,6 +52,8 @@ Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [to
 - **Teatro**: con la musica classica Otto dirige l'orchestra in frac. I gesti seguono il volume, non il battito: raccolti nel piano, larghi nel forte, mano sinistra in alto e lampadario acceso nei crescendo. Ogni strumento si muove con le sue note. Se è un valzer la platea diventa una sala da ballo con quattro coppie. Quando la musica tace: inchino, applausi e rose. In automatico entra solo se YAMNet riconosce la classica.
 - **Avventura**: il personaggio viaggia tra 11 mondi con 7 mezzi, ~40 attività ed eventi a sorpresa. Balla quando sente riff, ritornelli e drop.
 
+Con la musica lenta (genere Lenta / Chill) Otto resta sobrio in tutte le viste: solo mosse morbide, niente lampi, conto alla rovescia o drop automatici. Con `?cornice` fa così anche finché non ha riconosciuto il genere.
+
 ## Tasti
 
 | Tasto | Azione |

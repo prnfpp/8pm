@@ -130,7 +130,7 @@ const Director = {
   },
   startDance() {
     const { kind, bars } = this.pending; this.pending = null;
-    const genre = Ears.S.genre || 'pop';
+    const genre = danceGenre();
     const extra = Clock.inBar() === 0 ? 0 : 1;
     this.dance = { kind, bars, startBar: this.bar, endBar: this.bar + bars + extra };
     const lab = pick(GENRE_LABELS[genre] || GENRE_LABELS.pop);

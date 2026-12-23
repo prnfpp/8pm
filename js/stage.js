@@ -17,9 +17,9 @@ const Stage = {
   flash(a) { const t = performance.now() / 1000; this.flashes = this.flashes.filter(x => t - x < 1); if (this.flashes.length >= 3) return; this.flashes.push(t); Game.flash = Math.max(Game.flash, a); },
 
   newRoutine(kind) {
-    const S = Ears.S, g = kind === 'calm' ? 'chill' : (S.genre || 'pop');
+    const S = Ears.S, g = kind === 'calm' ? 'chill' : danceGenre();
     const inten = kind === 'drop' ? 1 : kind === 'calm' ? 0.2 : S.intensity;
-    this.rBars = 4; this.routine = buildRoutine(g, 4, inten); this.rStart = this.beat; this.rKind = kind;
+    this.rBars = 4; this.rGenre = g; this.routine = buildRoutine(g, 4, inten); this.rStart = this.beat; this.rKind = kind;
   },
 
   onBeat(inBar) {
@@ -31,6 +31,8 @@ const Stage = {
   // tensione e conto alla rovescia: girano a ogni battito in tutte le viste, perché il build-up ora si vive in avventura
   track(inBar) {
     this.tBeat++;
+    // nel lento niente tensione né conto alla rovescia: il drop non arriva
+    if (sober()) { this.tension = 0; this.buildBeat = -1; this.count = 0; this.countFrom = -1; return; }
     const S = Ears.S;
     // tensione: parte quando spariscono i bassi, sale più in fretta se gli acuti crescono (build-up)
     let hi = 0; for (let b = 10; b < 16; b++) hi += S.eq[b]; this.hiHist.push(hi / 6); if (this.hiHist.length > 8) this.hiHist.shift();
@@ -75,7 +77,7 @@ const Stage = {
     showBanner('DROP!', WORLDS[Director.world].name, 'count');
     Ears.LOG.push({ ev: 'stageDrop', src, t: +Ears.vtime().toFixed(2) });
   },
-  surge() { if (this.bar - this.lastCut >= 16) { this.cut(true); this.flash(0.5); this.burst(30); } },
+  surge() { if (this.bar - this.lastCut >= 16) { this.cut(true); if (!sober()) { this.flash(0.5); this.burst(30); } } },
   cut(silent) {
     const ids = Object.keys(WORLDS).filter(id => id !== Director.world && !this.recent.includes(id));
     const id = pick(ids);
@@ -99,7 +101,7 @@ const Stage = {
     this.scroll += (dropping ? 3 : calm ? 0.4 : 1.2) * (60 / (S.locked ? S.bpm : 76)) * 0.6;
 
     // zoom sul battito: tutta la scena "respira" con la cassa
-    const z = 1 + 0.035 * this.pulse * (dropping ? 2 : calm ? 0.3 : 1) + build * 0.08;
+    const z = 1 + 0.035 * this.pulse * (dropping ? 2 : calm || sober() ? 0.3 : 1) + build * 0.08;
     g.save(); g.translate(160, 100); g.scale(z, z); g.translate(-160, -100);
     this.drawWorld(t, ph, calm, build, dropping);
     g.restore();
@@ -167,12 +169,12 @@ const Stage = {
     if (!S.running && !Game.idle) pose = { a: ['down', 'wave'], l: 'stand', h: ph < 0.2 ? 'nod' : '' };
     else if (Game.idle) pose = { a: ['down', 'down'], l: 'sitFlat', h: 'nod' };
     else if (build > 0.3) pose = { a: build > 0.65 ? ['up', 'up'] : ['out', 'out'], l: 'crouch', dy: 3, h: 'down', sx: Math.round(rnd(-1, 1) * build * 1.5) };
-    else { if (!this.routine) this.newRoutine('groove'); pose = dancePose(this.routine, (this.beat - this.rStart) + ph, this.rBars); }
+    else { if (!this.routine) this.newRoutine('groove'); pose = dancePose(this.routine, (this.beat - this.rStart) + ph, this.rBars, this.rGenre); }
     const jt = Ears.vtime() - this.jumpT, jump = jt < 0.6 ? Math.sin(jt / 0.6 * Math.PI) * 12 : 0;
     if (jump > 0) pose = { a: ['up', 'up'], l: 'tuck', happy: true };
     bigG.clearRect(0, 0, 64, 72);
     drawChar(bigG, 32, 64 - (pose.y || 0) - jump, pose, look, t);
-    const sc = SCALE * (1 + 0.05 * this.pulse * (calm ? 0.3 : 1) + build * 0.12);
+    const sc = SCALE * (1 + 0.05 * this.pulse * (calm || !dropping && sober() ? 0.3 : 1) + build * 0.12);
     const w = 64 * sc, h = 72 * sc, x = 160 - w / 2, y = 176 - 64 * sc;
     // alone colorato dietro al personaggio
     g.fillStyle = this.pal()[this.bar % 3]; g.globalAlpha = 0.18 + 0.25 * this.hit * (calm ? 0.3 : 1);

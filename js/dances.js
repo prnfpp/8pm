@@ -64,12 +64,18 @@ const GENRE_LABELS = {
   pop: ['POP STAR!', 'RITORNELLO!', 'TUTTI IN PISTA!'], chill: ['RELAX…', 'VIBES…', 'DONDOLO…'],
 };
 
+// Con la musica lenta Otto resta sobrio: niente mosse energiche, lampi o drop (il comando manuale vale sempre).
+// Nella cornice lo è anche finché il genere non si sa: in salotto un ballo timido stona meno di un salto.
+const CORNICE = /[?&]cornice\b/.test(location.search);
+function danceGenre() { return Ears.S.genre || (CORNICE ? 'chill' : 'pop'); }
+function sober() { return danceGenre() === 'chill'; }
+
 let lastMoves = [];
 function buildRoutine(genre, bars, intensity) {
   const pool = POOLS[genre] || POOLS.pop;
   const out = [];
   for (let i = 0; i < bars; i++) {
-    let cands = (chance(0.2) ? UNIVERSAL : pool).filter(m => !out.slice(-2).includes(m) && !lastMoves.slice(-3).includes(m));
+    let cands = (genre !== 'chill' && chance(0.2) ? UNIVERSAL : pool).filter(m => !out.slice(-2).includes(m) && !lastMoves.slice(-3).includes(m));
     if (!cands.length) cands = pool;
     if (intensity < 0.45 && genre !== 'chill') {
       const soft = cands.filter(m => !['pogo', 'jumpkick', 'starjump', 'handsup'].includes(m));
@@ -80,10 +86,10 @@ function buildRoutine(genre, bars, intensity) {
   lastMoves = lastMoves.concat(out).slice(-6);
   return out;
 }
-// posa del ballo dopo `beats` battiti dall'inizio (con fase frazionaria)
-function dancePose(routine, beats, totalBars) {
+// posa del ballo dopo `beats` battiti dall'inizio (con fase frazionaria); nel chill senza il finale a braccia alzate
+function dancePose(routine, beats, totalBars, genre) {
   const bar = Math.floor(beats / 4), half = Math.floor(beats * 2) % 8;
-  if (bar >= totalBars - 1 && half >= 6) return Object.assign({}, FINALE);
+  if (genre !== 'chill' && bar >= totalBars - 1 && half >= 6) return Object.assign({}, FINALE);
   const mv = MOVES[routine[Math.min(bar, routine.length - 1)]] || MOVES.clap;
   const p = Object.assign({ happy: true }, mv[half]);
   if (p.y) p.y = p.y * Math.sin(Math.PI * ((beats * 2) % 1));
