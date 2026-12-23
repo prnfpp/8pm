@@ -28,7 +28,7 @@ const Stage = {
     const S = Ears.S, dropping = this.bar < this.dropUntil;
     if (dropping) { this.burst(rndi(6, 12)); if (inBar === 0) this.flash(0.22); }
   },
-  // tensione e conto alla rovescia: girano a ogni battito in tutte le viste, perché il build-up ora si vive in avventura
+  // tensione e conto alla rovescia: girano a ogni battito in tutte le viste, perché il conto si vede anche in avventura
   track(inBar) {
     this.tBeat++;
     // nel lento niente tensione né conto alla rovescia: il drop non arriva
@@ -67,20 +67,21 @@ const Stage = {
     // senza drop il mondo cambia comunque ogni 32 battute; con un'ondata (ritornello che esplode) dopo 16
     if (this.bar - this.lastCut >= 32 && !this.inBreak()) this.cut(false);
   },
-  drop(src) {
+  // dest: se il drop arriva in viaggio, Otto atterra dove stava andando
+  drop(src, dest) {
     const t = performance.now() / 1000;
     if (t - this.lastDropT < 4) return;
     this.lastDropT = t; this.dropUntil = this.bar + 8; this.buildBeat = -1; this.count = 0; this.countFrom = -1; this.tension = 0;
-    this.cut(true);
+    this.cut(true, dest);
     this.flash(0.9); Game.shake = 1.2; this.jumpT = Ears.vtime(); this.burst(70);
     this.newRoutine('drop');
     showBanner('DROP!', WORLDS[Director.world].name, 'count');
     Ears.LOG.push({ ev: 'stageDrop', src, t: +Ears.vtime().toFixed(2) });
   },
   surge() { if (this.bar - this.lastCut >= 16) { this.cut(true); if (!sober()) { this.flash(0.5); this.burst(30); } } },
-  cut(silent) {
+  cut(silent, dest) {
     const ids = Object.keys(WORLDS).filter(id => id !== Director.world && !this.recent.includes(id));
-    const id = pick(ids);
+    const id = dest || pick(ids);
     this.recent.push(id); if (this.recent.length > 4) this.recent.shift();
     Director.enterWorld(id, null);
     Game.wipe = 0; this.lastCut = this.bar;
@@ -150,9 +151,8 @@ const Stage = {
   },
   drawWorld(t, ph, calm, build, dropping) {
     const Wd = WORLDS[Director.world], v = Director.visit; if (!v) return;
-    const c = { g, t, ph, beat: this.beat, s: this.scroll, L: v.L, time: v.time, weather: v.weather, pulse: this.pulse, eq: Ears.S.eq, glow: [], night: v.time === 'night', dy: 0 };
-    const sky = Wd.sky[v.time] || Wd.sky.day || Object.values(Wd.sky)[0];
-    const a = hexRGB(sky[0]), b = hexRGB(sky[1]);
+    const c = { g, t, ph, beat: this.beat, s: this.scroll, L: v.L, time: v.time = Cielo.time(Wd), arco: Cielo.now().arco, weather: v.weather, pulse: this.pulse, eq: Ears.S.eq, glow: [], night: v.time === 'night', dy: 0 };
+    const [a, b] = Cielo.colori(Wd);
     for (let i = 0; i < 12; i++) { g.fillStyle = rgbStr(mixRGB(a, b, i / 11)); g.fillRect(-40, Math.floor(i * GROUND / 12) - 20, W + 80, Math.ceil(GROUND / 12) + 2 + (i === 0 ? 20 : 0)); }
     if (v.time === 'night' || Wd.alwaysStars) stars(g, c);
     if (Wd.body) Wd.body(g, c); else if (!Wd.noBody) defaultBody(g, c);

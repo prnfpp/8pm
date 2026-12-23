@@ -134,7 +134,7 @@ const Game = {
     if (via === 'rocket' && k >= 3 && k <= 5) showBanner(String(6 - k), 'conto alla rovescia', 'count');
     if (k === 6) { v.tOut = t; if (via === 'rocket') { this.shake = 0.8; showBanner('DECOLLO!', 'destinazione: spazio', 'count'); } }
   },
-  startTravel(via, dest) { this.scene = 'travel'; this.tinfo = { via, dest, t0: this.t(), time: pick(['day', 'day', 'sunset', 'night']) }; this.veh = null; this.hidden = true; this.wipe = 1; this.parts = []; },
+  startTravel(via, dest) { this.scene = 'travel'; this.tinfo = { via, dest, t0: this.t(), time: Cielo.now().time }; this.veh = null; this.hidden = true; this.wipe = 1; this.parts = []; },
   startArrive(via) { const V = VEHICLES[via]; this.hidden = true; this.veh = { via, mode: V.mode, x: V.mode === 'up' ? CX + 34 : CX, y: GROUND, tIn: this.t(), from: V.mode === 'up' ? 'top' : 'left', inside: true }; },
   arriveBeat(k) {
     const t = this.t(), P = Clock.P(), v = this.veh; if (!v) return;
@@ -245,9 +245,8 @@ const Game = {
   },
   renderWorld(t, ph) {
     const Wd = this.W(), v = this.visit; if (!v) return;
-    const c = { g, t, ph, beat: this.beat, s: this.travel * PX, L: v.L, time: v.time, weather: v.weather, pulse: this.pulse, eq: Ears.S.eq, glow: [], night: v.time === 'night', dy: 0 };
-    const sky = (Wd.sky[v.time] || Wd.sky.day || Object.values(Wd.sky)[0]);
-    const a = hexRGB(sky[0]), b = hexRGB(sky[1]);
+    const c = { g, t, ph, beat: this.beat, s: this.travel * PX, L: v.L, time: v.time = Cielo.time(Wd), arco: Cielo.now().arco, weather: v.weather, pulse: this.pulse, eq: Ears.S.eq, glow: [], night: v.time === 'night', dy: 0 };
+    const [a, b] = Cielo.colori(Wd);
     for (let i = 0; i < 12; i++) rect(g, 0, Math.floor(i * GROUND / 12), W, Math.ceil(GROUND / 12) + 1, rgbStr(mixRGB(a, b, i / 11)));
     if (v.time === 'night' || Wd.alwaysStars) stars(g, c);
     if (Wd.body) Wd.body(g, c); else if (!Wd.noBody) defaultBody(g, c);
@@ -265,7 +264,7 @@ const Game = {
     ents('ground', 1);
     if (this.veh) this.drawVehicle(t, c);
     // ora del giorno, meteo, luci
-    if (v.time === 'night') rect(g, 0, 0, W, H, 'rgba(8,10,40,0.45)');
+    if (v.time === 'night') rect(g, 0, 0, W, H, `rgba(8,10,40,${Cielo.now().velo || 0.45})`);
     else if (v.time === 'sunset') rect(g, 0, 0, W, H, 'rgba(255,120,60,0.10)');
     else if (v.time === 'dawn') rect(g, 0, 0, W, H, 'rgba(255,170,200,0.08)');
     if (v.weather === 'rain') rect(g, 0, 0, W, H, 'rgba(40,50,70,0.15)');
@@ -368,10 +367,12 @@ window.Game = Game;
 
 // ---------------------------------------------------------------- collegamenti con l'analisi audio
 Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBar); });
-Ears.on('riff', d => Director.requestDance('riff', d.bars));
-Ears.on('return', d => Director.requestDance('return', d.bars));
-Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
-Ears.on('surge', d => inTeatro() ? null : Stage.on ? Stage.surge() : Director.requestDance('surge', d.bars));
+// la regia sta per portare Otto sul palco (la regia vecchia non lo dice)
+const sale = () => Auto.goingToStage && Auto.goingToStage();
+Ears.on('riff', d => sale() || Director.requestDance('riff', d.bars));
+Ears.on('return', d => sale() || Director.requestDance('return', d.bars));
+Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); if (Auto.takesDrop && Auto.takesDrop()) return; Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
+Ears.on('surge', d => inTeatro() ? null : Stage.on ? Stage.surge() : sale() || Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => { if (!sober()) Game.buildup(); });
 Ears.on('silence', () => Director.onSilence());
 Ears.on('lock', d => { setStatus(`Ritmo agganciato: ${d.bpm} BPM.`); Director.onLock(false); });
@@ -470,7 +471,7 @@ $('btnStop').onclick = () => { Ears.stop(); Clock.fNext = 0; Director.init(); $(
 $('btnNew').onclick = () => { Game.look = randomLook(); Game.burst(CX, GROUND - 10, ['#ffffff'], 20, 30); Game.emote('!'); };
 $('btnDance').onclick = () => Stage.on ? Stage.newRoutine('drop') : Director.requestDance('manual', 4);
 $('btnTrip').onclick = () => { if (Stage.on) Stage.cut(false); else if (!Director.trans) Director.depart(); };
-$('btnDrop').onclick = () => Stage.on ? Stage.drop('manuale') : Director.requestDance('drop', 8);
+$('btnDrop').onclick = () => Stage.on ? Stage.drop('manuale') : Auto.takesDrop && Auto.pref === 'auto' && Auto.view === 'adventure' ? Auto.onDrop('manuale') : Director.requestDance('drop', 8);
 function setMode(stage) {
   Stage.on = stage; Friends.reset();
   Director.trans = null; Director.dance = null; Director.pending = null; Game.endDance(); Game.endArrive(); Game.scene = 'world'; Game.tinfo = null; Game.charge = 0;

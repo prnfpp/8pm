@@ -68,7 +68,7 @@ const Ears = (() => {
   let cand = 0, candN = 0, mConf = 0, mBeat = 0, disagree = 0, lastB = 0, steady = 0, lastEst = 0, P = 0.5, next = 0, bigErr = 0, prevBeatT = 0;
   // battiti, battute
   let beats = [], bars = [], curChroma = new Float32Array(12), barOffset = 0;
-  let simM = 0.5, simV = 0.03, lastChangeBar = -99, lastDropBeat = -999, lastSurgeBar = -99, lastReturnBar = -99, lastBuildBar = -99;
+  let simM = 0.5, simV = 0.03, lastChangeBar = -99, lastDropBeat = -999, lastSurgeBar = -99, lastReturnBar = -99, lastBuildBar = -99, bassBack = 0;
   // caratteristiche per il genere
   const F = {};
   let pendDrop = null;
@@ -364,6 +364,11 @@ const Ears = (() => {
       }
       if (S.breakBeats > 64) { S.refBass = mean(l4.map(r => r.E[1])) * 1.2; S.breakBeats = 0; S.breakdown = false; }   // 16 battute di "pausa": è il nuovo normale
     }
+    // un build-up senza drop finisce quando i bassi sono tornati da 8 battiti (o, comunque, dopo 32 battute)
+    if (S.building) {
+      bassBack = mean(beats.slice(-4).map(r => r.E[1])) > 0.55 * S.refBass ? bassBack + 1 : 0;
+      if (bassBack >= 8 || S.bar - lastBuildBar > 32) { S.building = false; emit('buildoff'); }
+    }
     F.kickMax = Math.max(F.kickMax * 0.995, rec.kick);
     F.ff += ((rec.kick > 0.35 * F.kickMax ? 1 : 0) - F.ff) * 0.04;
     checkDrop(rec);
@@ -468,7 +473,7 @@ const Ears = (() => {
     if (n >= 8 && S.bar - lastBuildBar > 6) {
       const h = bars.slice(-3).map(b => b.high), bs = bars.slice(-2).map(b => b.bass);
       const refB = median(bars.slice(-12, -3).map(b => b.bass));
-      if (h[2] > h[1] * 1.08 && h[1] > h[0] * 1.08 && Math.max(...bs) < 0.45 * refB) { lastBuildBar = S.bar; S.building = true; emit('buildup'); }
+      if (h[2] > h[1] * 1.08 && h[1] > h[0] * 1.08 && Math.max(...bs) < 0.45 * refB) { lastBuildBar = S.bar; S.building = true; bassBack = 0; emit('buildup'); }
     }
     genre();
   }

@@ -36,17 +36,19 @@ const SKY_STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 97) % W, y: (i
 function stars(g, c, dim = 1) { for (const s of SKY_STARS) { const on = (s.k + c.beat) % 5 !== 0; g.fillStyle = on ? `rgba(255,255,255,${0.9 * dim})` : `rgba(160,160,200,${0.6 * dim})`; g.fillRect(s.x, s.y, 1, 1); } }
 function defaultBody(g, c) {
   const p = Math.round(c.pulse * 2);
-  if (c.time === 'night') { disc(g, 252, 30, 8 + p, '#f4f0d0'); rect(g, 249, 27, 2, 2, '#d8d2b0'); rect(g, 254, 33, 2, 1, '#d8d2b0'); }
+  // sole e luna attraversano il cielo con l'ora vera (js/cielo.js)
+  const x = Math.round(lerp(64, 252, c.arco)), y = Math.round(GROUND - 60 - 62 * Math.sin(Math.PI * c.arco));
+  if (c.time === 'night') { disc(g, x, y, 8 + p, '#f4f0d0'); rect(g, x - 3, y - 3, 2, 2, '#d8d2b0'); rect(g, x + 2, y + 3, 2, 1, '#d8d2b0'); }
   else if (c.time === 'sunset') disc(g, 250, GROUND - 52, 14 + p, '#ffb060');
   else if (c.time === 'dawn') disc(g, 64, GROUND - 46, 12 + p, '#ffd0a0');
-  else disc(g, 252, 30, 11 + p, '#fff3a0');
+  else disc(g, x, y, 11 + p, '#fff3a0');
 }
 function clouds(g, c, col = 'rgba(255,255,255,0.85)') { const off = c.s * 0.05 + c.t * 3; for (let i = 0; i < 5; i++) { const x = wrap(i * 140 - off, 700) - 60, y = 14 + (i * 17) % 40, w = 18 + (i * 7) % 16; rect(g, x, y, w, 4, col); rect(g, x + 4, y - 3, w - 8, 3, col); } }
 
 // ---------------------------------------------------------------- Bologna
 defWorld('bologna', {
   name: 'Bologna', sub: ['sotto le Due Torri', 'tra i portici', 'con vista su San Luca', 'tra i tetti rossi'],
-  times: ['day', 'sunset', 'night', 'dawn'], weathers: ['clear', 'clear', 'rain'],
+  weathers: ['clear', 'clear', 'rain'],
   sky: { day: ['#6fb0e8', '#f6e3c0'], sunset: ['#3b4a8a', '#f59a5a'], night: ['#0b0e2a', '#2a2a5a'], dawn: ['#8a8ac8', '#ffc8a0'] },
   climb: 'brick', climbName: 'Torre degli Asinelli: 498 gradini!',
   build: r => ({ hills: genH(r, 20, [[2, 8], [5, 4], [9, 2]]), bld: makeBuildings(r, 640, 10, 22, 16, 40, ['#c8643c', '#d9824a', '#b84a32', '#e0a060', '#cf7a4a']), porti: makeSegments(r, 960, 140, 260, 50, 140) }),
@@ -93,7 +95,7 @@ defWorld('bologna', {
 // ---------------------------------------------------------------- New York
 defWorld('newyork', {
   name: 'New York', sub: ['la città che non dorme', 'tra i grattacieli', 'a Manhattan', 'giro in centro'],
-  times: ['day', 'sunset', 'night', 'night'], weathers: ['clear', 'clear', 'rain'],
+  weathers: ['clear', 'clear', 'rain'],
   sky: { day: ['#6fa8dc', '#cfe2f3'], sunset: ['#2a3a7a', '#ff9a6a'], night: ['#05060f', '#1a1f3a'], dawn: ['#7a8ab8', '#ffc0a0'] },
   climb: 'glass', climbName: 'Su per il grattacielo!',
   build: r => ({ sky1: makeBuildings(r, 640, 9, 20, 48, 112, ['#4a5a7a', '#56688a', '#3e4c68', '#5e6e8e']), bro: makeBuildings(r, 640, 18, 30, 22, 42, ['#8a4a3a', '#7a3e30', '#9a5a44']), lamps: spaced(r, 640, 70, 110) }),
@@ -123,7 +125,7 @@ defWorld('newyork', {
 // ---------------------------------------------------------------- Deserto
 defWorld('deserto', {
   name: 'Deserto', sub: ['tra le dune', 'oasi in vista?', 'sotto il sole', 'carovana in arrivo'],
-  times: ['day', 'day', 'sunset', 'night'], weathers: ['clear', 'clear', 'sandstorm'],
+  weathers: ['clear', 'clear', 'sandstorm'],
   sky: { day: ['#8ec5f0', '#f8e0b0'], sunset: ['#6a3a8a', '#ff8a3a'], night: ['#0a0a2a', '#3a2a5a'], dawn: ['#9a8ac8', '#ffd0a0'] },
   outfit: (time) => time === 'day' ? 'sunhat' : null,
   build: r => ({ dunesF: genH(r, 14, [[2, 7], [5, 3]]), dunesM: genH(r, 8, [[3, 6], [7, 3]]), cacti: spaced(r, 640, 60, 140), pyr: [{ x: 120, s: 40 }, { x: 175, s: 28 }, { x: 205, s: 18 }] }),
@@ -143,7 +145,7 @@ defWorld('deserto', {
 // ---------------------------------------------------------------- Antartide
 defWorld('antartide', {
   name: 'Antartide', sub: ['tra i pinguini', 'ghiaccio a perdita d\'occhio', 'aurora australe', 'base polare'],
-  times: ['day', 'sunset', 'night', 'night'], weathers: ['clear', 'snow'],
+  weathers: ['clear', 'snow'],
   sky: { day: ['#9cd0f0', '#eef8ff'], sunset: ['#4a5a9a', '#ffb8a0'], night: ['#020818', '#0a2040'], dawn: ['#7a8ac0', '#ffd8e8'] },
   outfit: () => 'parka',
   body(g, c) {
@@ -169,7 +171,7 @@ defWorld('antartide', {
 // ---------------------------------------------------------------- Luna
 defWorld('luna', {
   name: 'Luna', sub: ['un piccolo passo…', 'la Terra all\'orizzonte', 'gravità leggera', 'mare della Tranquillità'],
-  times: ['night'], weathers: ['clear', 'meteors'], grav: 0.45, outfit: () => 'spacesuit', alwaysStars: true,
+  weathers: ['clear', 'meteors'], grav: 0.45, outfit: () => 'spacesuit', alwaysStars: true,
   sky: { night: ['#000005', '#0a0a1a'] },
   body(g, c) { disc(g, 240, 40, 13, '#2a6ad8'); rect(g, 233, 34, 6, 4, '#3ab86e'); rect(g, 242, 42, 5, 5, '#3ab86e'); rect(g, 236, 46, 8, 1, '#ffffff'); rect(g, 244, 33, 4, 1, '#ffffff'); },
   build: r => ({ m1: genH(r, 16, [[2, 8], [6, 4]]), m2: genH(r, 6, [[4, 4], [9, 2]]), rocks: spaced(r, 640, 40, 110), craters: spaced(r, 320, 50, 120) }),
@@ -185,7 +187,7 @@ defWorld('luna', {
 // ---------------------------------------------------------------- Marte
 defWorld('marte', {
   name: 'Marte', sub: ['il pianeta rosso', 'tramonto blu (succede davvero!)', 'tra i canyon', 'a caccia di rover'],
-  times: ['day', 'sunset', 'night'], weathers: ['clear', 'clear', 'meteors'], grav: 0.6, outfit: () => 'spacesuit',
+  weathers: ['clear', 'clear', 'meteors'], grav: 0.6, outfit: () => 'spacesuit',
   sky: { day: ['#b8784a', '#e8b890'], sunset: ['#1a2a5a', '#7aa8e0'], night: ['#08040a', '#2a1210'] },
   body(g, c) {
     if (c.time === 'night') { rect(g, 220, 30, 3, 2, '#d8c8b8'); rect(g, 221, 29, 2, 1, '#d8c8b8'); rect(g, 270, 48, 2, 2, '#c8b8a8'); }
@@ -205,7 +207,7 @@ defWorld('marte', {
 // ---------------------------------------------------------------- Montagna
 defWorld('montagna', {
   name: 'Montagna', sub: ['tra le vette', 'sentiero nel bosco', 'rifugio in vista', 'aria fresca'],
-  times: ['day', 'day', 'sunset', 'night', 'dawn'], weathers: ['clear', 'clear', 'snow', 'rain'],
+  weathers: ['clear', 'clear', 'snow', 'rain'],
   sky: { day: ['#5ea8e8', '#d8f0ff'], sunset: ['#3a3a7a', '#ff9a7a'], night: ['#060a1e', '#1a2448'], dawn: ['#7a8ac8', '#ffd0b0'] },
   climb: 'rock', climbName: 'Parete di roccia!',
   outfit: (time, weather) => weather === 'snow' ? 'parka' : null,
@@ -225,7 +227,7 @@ defWorld('montagna', {
 // ---------------------------------------------------------------- Giungla
 defWorld('giungla', {
   name: 'Giungla', sub: ['tra le liane', 'tempio perduto', 'pappagalli ovunque', 'cascata nascosta'],
-  times: ['day', 'day', 'sunset', 'night'], weathers: ['clear', 'rain'],
+  weathers: ['clear', 'rain'],
   sky: { day: ['#8fd0a8', '#eef8d8'], sunset: ['#5a3a6a', '#ff9a5a'], night: ['#04120a', '#103020'], dawn: ['#7aa8a0', '#ffe0b0'] },
   build: r => ({ mist: genH(r, 26, [[2, 10], [5, 4]]), canopy: spaced(r, 640, 14, 26), leaves: spaced(r, 640, 30, 70), vines: spaced(r, 640, 50, 120) }),
   far(g, c) {
@@ -249,14 +251,14 @@ defWorld('giungla', {
 // ---------------------------------------------------------------- Spiaggia
 defWorld('spiaggia', {
   name: 'Spiaggia', sub: ['isola tropicale', 'tramonto sul mare', 'onde e palme', 'delfini in vista'],
-  times: ['day', 'day', 'sunset', 'night', 'dawn'], weathers: ['clear', 'clear', 'rain'],
+  weathers: ['clear', 'clear', 'rain'],
   sky: { day: ['#4fb8f0', '#c8f0ff'], sunset: ['#7a2a7a', '#ffb050'], night: ['#050a25', '#1a2050'], dawn: ['#8a8ac8', '#ffd0b0'] },
   build: r => ({ palms: spaced(r, 640, 70, 150), boats: spaced(r, 640, 160, 300) }),
   far(g, c) {
     const hz = GROUND - 44, sea = c.time === 'night' ? '#0a2a5a' : c.time === 'sunset' ? '#5a4a8a' : '#2a8ad0';
     rect(g, 0, hz, W, GROUND - hz, sea);
     for (let y = hz + 3; y < GROUND; y += 5) for (let x = -wrap(c.t * 8 + y * 3, 22); x < W; x += 22) rect(g, x, y, 8, 1, 'rgba(255,255,255,0.35)');
-    const sx = c.time === 'dawn' ? 64 : 250; if (c.time !== 'day') for (let y = hz + 2; y < GROUND - 4; y += 3) rect(g, sx - 6 + ((y * 7) % 5), y, 10 - ((y * 3) % 6), 1, c.time === 'night' ? 'rgba(255,255,220,0.5)' : 'rgba(255,200,120,0.6)');
+    const sx = c.time === 'dawn' ? 64 : c.time === 'night' ? Math.round(lerp(64, 252, c.arco)) : 250; if (c.time !== 'day') for (let y = hz + 2; y < GROUND - 4; y += 3) rect(g, sx - 6 + ((y * 7) % 5), y, 10 - ((y * 3) % 6), 1, c.time === 'night' ? 'rgba(255,255,220,0.5)' : 'rgba(255,200,120,0.6)');
     each([{ x: 70 }, { x: 420 }], c.s * 0.04, 640, (it, x) => { disc(g, x, hz, 8, '#3a7a4a'); rect(g, x - 9, hz, 18, 1, '#3a7a4a'); });
   },
   mid(g, c) { each(c.L.boats, c.s * 0.2 + c.t * 2, 640, (b, x) => { const y = GROUND - 30 - Math.round(b.v * 6); rect(g, x, y, 12, 3, '#f2f2f2'); tri(g, x + 6, y - 12, y - 1, 5, '#fff8e8'); rect(g, x + 6, y - 12, 1, 12, '#555'); }); },
@@ -270,7 +272,7 @@ defWorld('spiaggia', {
 // ---------------------------------------------------------------- Abisso (sott'acqua)
 defWorld('abisso', {
   name: 'Fondale marino', sub: ['venti metri sotto', 'tra i coralli', 'il relitto misterioso', 'meduse luminose'],
-  times: ['day'], weathers: ['clear'], grav: 0.5, outfit: () => 'diver', tint: 'rgba(0,70,150,0.25)', ambient: 'bubbles', noBody: true,
+  weathers: ['clear'], grav: 0.5, outfit: () => 'diver', tint: 'rgba(0,70,150,0.25)', ambient: 'bubbles', noBody: true,
   sky: { day: ['#0a5a8a', '#021a3a'] },
   body(g, c) { for (let k = 0; k < 4; k++) { const x = wrap(k * 90 + c.t * 4, 380) - 40; g.fillStyle = 'rgba(180,230,255,0.07)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 14, 0); g.lineTo(x + 54, GROUND); g.lineTo(x + 30, GROUND); g.fill(); } },
   build: r => ({ rocks: genH(r, 16, [[3, 8], [7, 4]]), coral: spaced(r, 640, 30, 70), weed: spaced(r, 640, 16, 40) }),
@@ -286,7 +288,7 @@ defWorld('abisso', {
 // ---------------------------------------------------------------- Città neon
 defWorld('neon', {
   name: 'Città neon', sub: ['futuro prossimo', 'luci e ologrammi', 'traffico volante', 'pioggia al neon'],
-  times: ['night', 'night', 'sunset'], weathers: ['clear', 'rain'],
+  weathers: ['clear', 'rain'],
   sky: { night: ['#0a0420', '#3a1680'], sunset: ['#2a0a4a', '#ff4fa3'] },
   build: r => ({ sky1: makeBuildings(r, 640, 10, 22, 40, 100, ['#1b0f52', '#24125e', '#160c40']), boards: spaced(r, 640, 110, 200), signs: spaced(r, 640, 60, 120) }),
   far(g, c) { each(c.L.sky1, c.s * 0.08, 640, (b, x) => { const top = GROUND - 14 - b.h; rect(g, x, top, b.w, b.h + 14, b.col); for (let wy = top + 4; wy < GROUND - 16; wy += 5) for (let wx = x + 2; wx < x + b.w - 2; wx += 4) if (((wx * 7 + wy * 13 + b.id * 5 + (c.beat >> 1)) % 5) === 0) glowRect(c, wx, wy, 2, 2, ((wx + wy) >> 2) % 2 ? '#ff2bd6' : '#00e5ff'); }); },
