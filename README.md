@@ -46,9 +46,10 @@ Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [to
 
 ## Modalità
 
-- **Auto** (predefinita): orologio in silenzio, avventura quando Otto sta capendo la musica (inizio, cambio di canzone o tempo, pause, ricerca di riff e drop), palco nel resto del tempo, al massimo 60 s di fila.
+- **Auto** (predefinita): orologio in silenzio, avventura quando Otto sta capendo la musica (inizio, cambio di canzone o tempo, pause, ricerca di riff e drop), teatro con la classica, palco nel resto del tempo, al massimo 60 s di fila.
 - **Orologio**: l'ora in cifre 8-bit bianche sopra un attraversamento pedonale. A ogni minuto Otto e tre amici attraversano e cambiano le cifre; allo scoccare dell'ora attraversa tutto il cast. Accanto, una clessidra che dura un'ora e allo scoccare dell'ora si capovolge. `?minuto=5` accelera il tempo per provarlo.
 - **Palco**: il personaggio è grande al centro e lo schermo pulsa con la cassa. Quando spariscono i bassi la tensione sale, col conto alla rovescia 4-3-2-1. Sul drop cambia il mondo di colpo. I lampi sono al massimo 3 al secondo.
+- **Teatro**: con la musica classica Otto dirige l'orchestra in frac. I gesti seguono il volume, non il battito: raccolti nel piano, larghi nel forte, mano sinistra in alto e lampadario acceso nei crescendo. Ogni strumento si muove con le sue note. Se è un valzer la platea diventa una sala da ballo con quattro coppie. Quando la musica tace: inchino, applausi e rose. In automatico entra solo se YAMNet riconosce la classica.
 - **Avventura**: il personaggio viaggia tra 11 mondi con 7 mezzi, ~40 attività ed eventi a sorpresa. Balla quando sente riff, ritornelli e drop.
 
 ## Tasti
@@ -56,7 +57,7 @@ Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [to
 | Tasto | Azione |
 |---|---|
 | F | schermo intero |
-| P | auto / palco / avventura / orologio |
+| P | auto / palco / avventura / teatro / orologio |
 | Invio | drop manuale |
 | Spazio | balla |
 | N | nuovo personaggio |
@@ -70,7 +71,8 @@ Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [to
 - `js/mente.js`, `js/yamnet-worker.js`, `js/generi-pesi.js`: è musica? di che genere? (YAMNet, medie nel tempo, pesi allenati).
 - `js/stage.js`: modalità palco.
 - `js/hourglass.js`: orologio con parata e clessidra da un'ora.
-- `js/auto.js`: regia automatica tra orologio, avventura e palco.
+- `js/teatro.js`: il teatro, con Otto direttore, l'orchestra, il pubblico e le coppie del valzer.
+- `js/auto.js`: regia automatica tra orologio, avventura, palco e teatro.
 - `js/cornice.js`: modalità cornice (`?cornice`): solo schermo, ascolto automatico.
 - `js/director.js`, `js/game.js`: regia e motore dell'avventura.
 - `js/worlds.js`, `js/vehicles.js`, `js/events.js`: mondi, mezzi ed eventi.

@@ -19,6 +19,7 @@ Otto va in **avventura** quando "sta capendo" la musica e sul **palco** quando l
 | Pausa | Avventura | Più di 1 s di silenzio |
 | Build-up o break | Avventura | Finché aspetta il drop |
 | Drop | Palco | Subito, senza attese |
+| Classica | Teatro | Quando YAMNet è sicura per 4 s, di solito 4 s dopo il risveglio. Resta tra un pezzo e l'altro (inchino e applausi) e nessun drop o cambio di tempo la interrompe. Esce circa 11 s dopo che parte un altro genere |
 | Tutto il resto | Palco | Al massimo 60 s di fila, poi almeno 20 s di avventura |
 | Non è musica | Orologio | Dopo 30 s senza un ritmo che si ripete (voci, rumore), anche se il BPM era agganciato. Per risvegliarlo serve di nuovo un ritmo |
 
@@ -26,7 +27,7 @@ Ogni vista resta almeno 6 s, per non sfarfallare. Il limite dei 60 s non taglia 
 
 Tutte le soglie sono in cima a `js/auto.js` e si cambiano in un punto solo.
 
-Il pulsante modalità (tasto **P**) gira tra **auto → palco → avventura → orologio**. Le tre manuali bloccano la regia.
+Il pulsante modalità (tasto **P**) gira tra **auto → palco → avventura → teatro → orologio**. Le quattro manuali bloccano la regia.
 
 ### Come si è comportata sui brani demo
 

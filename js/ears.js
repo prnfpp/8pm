@@ -41,6 +41,7 @@ const Ears = (() => {
     scores: null, feat: null, lastBeatT: 0, nextBeatT: 0, P: 0.5, building: false, breakdown: false, breakBeats: 0, breakStart: -1, refBass: 0,
     deadFor: 0, device: '',      // secondi di silenzio digitale (microfono muto o bloccato), nome del microfono in uso
     music: null, isMusic: false, // da YAMNet (js/mente.js): quanto sembra musica (null: non disponibile), e se lo è di sicuro
+    scene: null, waltz: false,   // sempre da YAMNet: 'teatro' per la classica; e se il ritmo è in 3/4
   };
   // parametri tarati sul banco di prova (tools/bench)
   const TUNE = { learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5, voiceGate: true };   // voiceGate: false dove si sa già che c'è musica (scuola)
@@ -78,7 +79,7 @@ const Ears = (() => {
   resetFeatures();
 
   function resetSong() {
-    S.bpm = 0; S.locked = false; S.musical = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.music = null; S.isMusic = false; heardAt = -99; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
+    S.bpm = 0; S.locked = false; S.musical = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.music = null; S.isMusic = false; S.scene = null; S.waltz = false; heardAt = -99; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
     cand = 0; candN = 0; mConf = 0; mBeat = 0; disagree = 0; lastB = 0; steady = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
     simM = 0.5; simV = 0.03; barOffset = 0; downAcc = [0, 0, 0, 0]; prevBeatT = 0; resetFeatures();
     rates.voc = 0; rates.hat = 0; rates.all = 0;
@@ -176,7 +177,7 @@ const Ears = (() => {
     lvl += (e[0] - lvl) * 0.05;
     const music = lvl > Math.max(GATE, QUIET * ref);
     ref = music ? ref + (e[0] - ref) * 0.001 : ref * 0.99996;
-    if (S.music != null && t - heardAt > 6) { S.music = null; S.isMusic = false; genreLead = null; }   // YAMNet si è fermato: si torna al solo ritmo
+    if (S.music != null && t - heardAt > 6) { S.music = null; S.isMusic = false; S.scene = null; S.waltz = false; genreLead = null; }   // YAMNet si è fermato: si torna al solo ritmo
     if (S.mode === 'mic') autoGain();
     const nv = [0, 0, 0, 0, 0];
     for (let b = 0; b < 5; b++) { const c = Math.log1p(800 * e[b]); nv[b] = Math.max(0, c - prevC[b]); prevC[b] = c; }
@@ -510,7 +511,7 @@ const Ears = (() => {
   function hear(d) {
     if (!ctx) return;
     const tn = ctx.currentTime, s = d.genres;
-    heardAt = tn; S.music = d.music; S.isMusic = d.isMusic; S.scores = s;
+    heardAt = tn; S.music = d.music; S.isMusic = d.isMusic; S.scene = d.scene || null; S.scores = s;
     if (!d.isMusic || d.n < 8) return;
     let best = null; for (const k in s) if (best == null || s[k] > s[best]) best = k;
     if (best !== genreLead) { genreLead = best; genreLeadSince = tn; }
