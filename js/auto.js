@@ -3,20 +3,23 @@
 // Quattro viste: orologio (standby), avventura, palco, teatro (la classica: Otto dirige, js/teatro.js).
 // - Niente musica: orologio. Si sveglia quando YAMNet riconosce la musica (anche senza cassa) o quando l'analisi
 //   aggancia un ritmo che per YAMNet può essere musica: voce e brusio non bastano. Senza YAMNet conta solo il ritmo.
-// - Avventura quando Otto "sta capendo": la musica è appena partita, è cambiata canzone o tempo,
-//   c'è una pausa, sta cercando il riff, c'è un build-up o un break e aspetta il drop.
-// - Palco nel resto del tempo, al massimo 60 secondi di fila; poi un giro di avventura e si torna sul palco.
+// - Avventura all'inizio, mentre cerca tempo e riff. Poi il palco: build-up, break e drop si vedono tutti lì.
+// - Dopo 60 secondi di palco, o quando cambia canzone, un'uscita intera: un viaggio che arriva o una passeggiata con un amico.
+// - Un drop durante l'uscita non aspetta: Otto atterra subito sul palco, nel mondo dove stava andando.
+// La regia di prima è in js/auto-vecchia.js e si prova con ?regia=vecchia: si può cancellare quando non serve più il confronto.
 const Auto = {
   pref: 'auto',                 // auto | stage | adventure | theatre | clock (gli ultimi quattro sono manuali)
   view: 'clock', since: 0, reason: 'standby',
-  lockedT: 0, lockT: 0, foundRiff: false, searchUntil: 0, coolUntil: 0,
+  lockedT: 0, lockT: 0, foundRiff: false, changeUntil: 0, coolUntil: 0, waitT: 0, friend: false, outings: 0,
+  fullTrips: true,              // i viaggi li decide la regia (js/director.js)
 
   // soglie, in secondi
   STANDBY: 20,      // silenzio prima di tornare all'orologio
   NOT_MUSIC: 30,    // 30 s senza un ritmo che si ripete: era voce o rumore, si torna all'orologio
-  PAUSE: 1,         // un buco di silenzio più lungo di così è una pausa
   STAGE_MAX: 60,    // palco al massimo 60 s di fila
-  COOL: 20,         // poi almeno 20 s di avventura
+  STAGE_MIN: 20,    // e almeno 20 s prima di uscire per un cambio di canzone: i generi incerti non devono far ballare le viste
+  COOL: 14,         // un'uscita dura almeno 14 s; il viaggio di più, finché arriva
+  WAIT_MAX: 45,     // rete di sicurezza: oltre, si torna sul palco comunque
   DWELL: 6,         // ogni vista resta almeno 6 s, per non sfarfallare
   RIFF_BARS: 24,    // se in 24 battute non trova un riff, va sul palco lo stesso
 
@@ -28,7 +31,7 @@ const Auto = {
   show(view, reason) {
     if (view === this.view) { this.reason = reason; return; }
     const was = this.view;
-    this.view = view; this.since = this.now(); this.reason = reason;
+    this.view = view; this.since = this.now(); this.reason = reason; this.waitT = 0; this.friend = false;
     if (view === 'clock') Hourglass.reset();
     else if (view === 'theatre') { Stage.on = false; Teatro.enter(); }
     else if (was === 'clock' || was === 'theatre' || (view === 'stage') !== Stage.on) setMode(view === 'stage');
@@ -38,7 +41,7 @@ const Auto = {
 
   setPref(p) {
     this.pref = p;
-    if (p === 'auto') { this.coolUntil = 0; this.searchUntil = 0; }
+    if (p === 'auto') { this.coolUntil = 0; this.changeUntil = 0; }
     else this.show(p, 'manuale');
     this.label();
   },
@@ -72,35 +75,58 @@ const Auto = {
     if (S.scene === 'teatro') return this.show('theatre', 'classica');
     if (this.view === 'theatre' && (S.quietFor > 0 || !S.genre || !this.heard())) return;
 
-    // palco al massimo 60 s di fila
-    // (se è appena arrivato un drop si aspetta che finisca: tagliarlo a metà è il momento peggiore)
-    if (this.view === 'stage' && t - this.since > this.STAGE_MAX && Stage.bar >= Stage.dropUntil) { this.coolUntil = t + this.COOL; return this.show('adventure', 'pausa dal palco'); }
-
-    let want = 'stage', why = 'groove';
-    if (!S.locked) { want = 'adventure'; why = 'cerca il tempo'; }
-    else if (S.quietFor > this.PAUSE) { want = 'adventure'; why = 'pausa'; }
-    else if (t < this.searchUntil) { want = 'adventure'; why = 'cambio canzone/tempo'; }
-    else if (S.building || S.breakdown) { want = 'adventure'; why = 'aspetta il drop'; }
-    else if (!this.foundRiff && t - this.lockT < this.RIFF_BARS * 4 * this.P()) { want = 'adventure'; why = 'cerca il riff'; }
-    else if (t < this.coolUntil) { want = 'adventure'; why = 'pausa dal palco'; }
-
-    if (want !== this.view && t - this.since < this.DWELL) return;
-    this.show(want, why);
+    const age = t - this.since;
+    if (this.view === 'stage') {
+      if (!S.locked) { if (age > this.DWELL) this.show('adventure', 'cerca il tempo'); return; }
+      // drop, build-up e break si vivono qui: niente li interrompe
+      if (Stage.bar < Stage.dropUntil || S.building || S.breakdown) return;
+      if (age > this.STAGE_MAX) this.outing('pausa dal palco');
+      else if (t < this.changeUntil && age > this.STAGE_MIN) this.outing('cambio canzone/tempo');
+      return;
+    }
+    let why = null;
+    if (!S.locked) why = 'cerca il tempo';
+    else if (!this.foundRiff && t - this.lockT < this.RIFF_BARS * 4 * this.P()) why = 'cerca il riff';
+    // agganciato il tempo il palco è vicino: non è il momento di partire per un viaggio
+    if (S.locked && why) Director.chapterStart = Director.now();
+    if (why) { this.waitT = 0; this.show('adventure', why); return; }
+    if (this.view === 'adventure') {
+      // Otto sa già cosa suona, ma prima finisce quello che sta facendo
+      if (!this.waitT) this.waitT = t;
+      if ((this.busy() || t < this.coolUntil) && t - this.waitT < this.WAIT_MAX) return;
+      if (age < this.DWELL) return;
+    }
+    this.show('stage', 'groove');
   },
+
+  // viaggio, balletto o passeggiata con un amico in corso: chi parte, arriva
+  busy() { return !!(Director.trans || Director.dance || Director.pending || (this.friend && Friends.cur)); },
+  // uscita dal palco: una volta un viaggio intero, una volta una passeggiata con l'amico del posto
+  outing(reason) {
+    this.show('adventure', reason);
+    this.coolUntil = this.now() + this.COOL; this.changeUntil = 0;
+    Director.chapterStart = Director.now();      // la passeggiata non deve trasformarsi in un viaggio
+    this.friend = this.outings++ % 2 === 1;
+    if (this.friend) { Friends.meet(pick(castOf(Director.world))); Friends.cur.endBar = Director.bar + Director.barsFor(this.COOL); }
+    else Director.depart();
+  },
+  // un evento, un solo effetto: se sta per salire sul palco, il riff non fa partire anche un balletto
+  goingToStage() { return this.pref === 'auto' && this.view === 'adventure' && Ears.S.locked && !this.busy() && this.now() >= this.coolUntil; },
+  takesDrop() { return this.pref === 'auto' && this.view === 'adventure' && !sober(); },
 
   // eventi dell'analisi
   onLock() { this.lockT = this.now(); this.foundRiff = false; },
-  onTempo() { const t = this.now(); this.lockT = t; this.foundRiff = false; this.searchUntil = t + 8 * 4 * this.P(); },
-  onGenre(first) { if (first) return; const t = this.now(); this.foundRiff = false; this.lockT = t; this.searchUntil = t + 15; },
+  onTempo() { this.changeUntil = this.now() + 15; },
+  onGenre(first) { if (!first) this.changeUntil = this.now() + 15; },
   onRiff() { this.foundRiff = true; },
   onSilence() { this.foundRiff = false; },
   onDrop(src) {
     // il drop è il momento del palco: si entra subito, senza aspettare
     this.foundRiff = true;
-    if (sober()) return;          // un lento non ha drop: è un contrabbasso che rientra
-    this.searchUntil = 0; this.coolUntil = 0;
+    if (sober() && src !== 'manuale') return;          // un lento non ha drop: è un contrabbasso che rientra
+    this.changeUntil = 0; this.coolUntil = 0;
     if (this.pref !== 'auto' || this.view === 'clock' || this.view === 'theatre') return;
-    if (this.view !== 'stage') { this.show('stage', 'drop'); Stage.drop(src); }
+    if (this.view !== 'stage') { const dest = Director.trans && Director.trans.dest; this.show('stage', 'drop'); Stage.drop(src, dest); }
   },
 };
 

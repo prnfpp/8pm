@@ -46,13 +46,15 @@ Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [to
 
 ## Modalità
 
-- **Auto** (predefinita): orologio in silenzio, avventura quando Otto sta capendo la musica (inizio, cambio di canzone o tempo, pause, ricerca di riff e drop), teatro con la classica, palco nel resto del tempo, al massimo 60 s di fila.
+- **Auto** (predefinita): pensata per DJ set e live. Orologio in silenzio, teatro con la classica. All'inizio Otto è in avventura finché non trova tempo e riff, poi sale sul palco e ci resta per build-up, break e drop. Dopo 60 s, o quando cambia canzone, fa un'uscita intera: una volta un viaggio che arriva a destinazione, una volta una passeggiata con un amico. Se in viaggio arriva un drop, atterra subito sul palco nel mondo dove stava andando. `?regia=vecchia` riporta la regia di prima, per confrontarle.
 - **Orologio**: l'ora in cifre 8-bit bianche sopra un attraversamento pedonale. A ogni minuto Otto e tre amici attraversano e cambiano le cifre; allo scoccare dell'ora attraversa tutto il cast. Accanto, una clessidra che dura un'ora e allo scoccare dell'ora si capovolge. `?minuto=5` accelera il tempo per provarlo.
 - **Palco**: il personaggio è grande al centro e lo schermo pulsa con la cassa. Quando spariscono i bassi la tensione sale, col conto alla rovescia 4-3-2-1. Sul drop cambia il mondo di colpo. I lampi sono al massimo 3 al secondo.
 - **Teatro**: con la musica classica Otto dirige l'orchestra in frac. I gesti seguono il volume, non il battito: raccolti nel piano, larghi nel forte, mano sinistra in alto e lampadario acceso nei crescendo. Ogni strumento si muove con le sue note. Se è un valzer la platea diventa una sala da ballo con quattro coppie. Quando la musica tace: inchino, applausi e rose. In automatico entra solo se YAMNet riconosce la classica.
 - **Avventura**: il personaggio viaggia tra 11 mondi con 7 mezzi, ~40 attività ed eventi a sorpresa. Balla quando sente riff, ritornelli e drop.
 
 Con la musica lenta (genere Lenta / Chill) Otto resta sobrio in tutte le viste: solo mosse morbide, niente lampi, conto alla rovescia o drop automatici. Con `?cornice` fa così anche finché non ha riconosciuto il genere.
+
+Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, notte, con sole e luna che si spostano. Alba e tramonto cambiano con le stagioni (stima per il nord Italia). Luna, fondale e città neon hanno la loro luce. `?ora=19:30` prova un'altra ora, `?ora=6&minuto=1` fa vedere un giorno intero in 24 minuti.
 
 ## Tasti
 
@@ -77,6 +79,7 @@ Con la musica lenta (genere Lenta / Chill) Otto resta sobrio in tutte le viste: 
 - `js/auto.js`: regia automatica tra orologio, avventura, palco e teatro.
 - `js/cornice.js`: modalità cornice (`?cornice`): solo schermo, ascolto automatico.
 - `js/director.js`, `js/game.js`: regia e motore dell'avventura.
+- `js/cielo.js`: il cielo dei mondi in base all'ora vera.
 - `js/worlds.js`, `js/vehicles.js`, `js/events.js`: mondi, mezzi ed eventi.
 - `js/character.js`, `js/dances.js`: personaggio e mosse di ballo.
 - `js/cast.js`: amici di Otto (personaggi secondari) e pubblico del palco.

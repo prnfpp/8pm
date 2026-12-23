@@ -21,8 +21,10 @@ const Hourglass = (() => {
   const q = new URLSearchParams(location.search);
   // ?minuto=5 accorcia il minuto a 5 secondi (e l'ora a 5 minuti), per vedere i cambi senza aspettare
   const fast = +(q.get('minuto') || 0);
-  const t0 = Date.now();
-  function now() { return fast ? new Date(t0 + (Date.now() - t0) * 60 / fast) : new Date(); }
+  const t0 = Date.now(), start = new Date(t0);
+  // ?ora=19:30 fa finta che siano le 19:30 (l'orologio e il cielo di js/cielo.js)
+  const ora = /^(\d{1,2})(?::(\d{2}))?$/.exec(q.get('ora') || ''); if (ora) start.setHours(+ora[1], +(ora[2] || 0), 0);
+  function now() { return new Date(+start + (Date.now() - t0) * (fast ? 60 / fast : 1)); }
 
   let clockT = 0, shown = null, prev = null, hourFlipT = -99, lastHour = -1;
   let parade = null;                 // chi sta attraversando
@@ -123,5 +125,5 @@ const Hourglass = (() => {
     g.restore();
   }
 
-  return { sync, update, render, reset() { shown = null; parade = null; }, startParade };
+  return { now, sync, update, render, reset() { shown = null; parade = null; }, startParade };
 })();

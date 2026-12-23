@@ -29,8 +29,7 @@ const Director = {
   enterWorld(id, via) {
     const Wd = WORLDS[id];
     const slow = this.slow();
-    let times = Wd.times.slice(); if (slow && times.includes('sunset')) times.push('sunset', 'night');
-    const time = pick(times), weather = pick(Wd.weathers);
+    const time = Cielo.time(Wd), weather = pick(Wd.weathers);
     const seed = (Math.random() * 1e9) | 0;
     this.world = id; this.visits++;
     this.visit = { id, time, weather, seed, L: Wd.build(mulberry32(seed)), events: new Set(), flagDone: false };
@@ -174,7 +173,7 @@ const Director = {
       if (k >= 8) { T.stage = 'travel'; T.tStage = this.now(); T.startBar = this.bar; T.endBar = this.bar + this.barsFor(this.slow() ? rnd(10, 14) : rnd(7, 10)); T.t0 = this.now(); Game.startTravel(T.via, T.dest); showBanner(VEHICLES[T.via].name.toUpperCase(), `${VEHICLES[T.via].verb} ${WORLDS[T.dest].name}`, 'postcard'); }
     } else if (T.stage === 'arrive') {
       Game.arriveBeat(k, T.via);
-      if (k >= 8) { this.trans = null; Game.endArrive(); this.startAct('stroll'); }
+      if (k >= 8) { Ears.LOG.push({ ev: 'arrive', to: T.dest, t: +this.now().toFixed(2) }); this.trans = null; Game.endArrive(); this.startAct('stroll'); }
     }
   },
   arrive() {
@@ -186,16 +185,8 @@ const Director = {
 
   // ------------------------------------------------ eventi audio
   onSilence() { Game.setIdle(true); setStatus('Silenzio… il personaggio si riposa. Fai partire un\'altra canzone!'); },
-  onLock(relock) { Game.setIdle(false); if (!relock && this.visits > 0 && this.now() - this.chapterStart > 12 && !this.trans) { this.departAsap = true; setStatus('Nuova canzone, nuova avventura!'); } },
+  onLock(relock) { Game.setIdle(false); if (Auto.fullTrips && Auto.pref === 'auto') return; if (!relock && this.visits > 0 && this.now() - this.chapterStart > 12 && !this.trans) { this.departAsap = true; setStatus('Nuova canzone, nuova avventura!'); } },
 
-  // quante tappe diverse esistono (partenza → veicolo → arrivo × ora × meteo)
-  countCombos() {
-    let legs = 0;
-    for (const id in WORLDS) for (const ex of WORLDS[id].exits) for (const to of ex.to) legs += WORLDS[to].times.filter((v, i, a) => a.indexOf(v) === i).length * WORLDS[to].weathers.filter((v, i, a) => a.indexOf(v) === i).length;
-    const acts = Object.values(WORLDS).reduce((s, w) => s + new Set(w.acts).size, 0);
-    const events = Object.values(WORLDS).reduce((s, w) => s + new Set(w.events).size, 0);
-    return { legs, acts, events, worlds: Object.keys(WORLDS).length, vehicles: Object.keys(VEHICLES).length };
-  },
   goto(id, via) { this.trans = null; this.dance = null; Game.endDance(); Game.endArrive(); this.enterWorld(id, via || null); this.startAct('stroll'); },
 };
 window.Director = Director;

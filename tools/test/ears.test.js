@@ -56,3 +56,20 @@ test('con voiceGate spento (scuola di ballo) il filtro non ferma niente', async 
   const r = await run(talk(), { hook: E => { E.TUNE.voiceGate = false; } });
   assert.ok(lockOf(r), 'queste frasi agganciano senza filtro: se no il primo test non prova nulla');
 });
+
+// cassa, poi un break con un sibilo che cresce, poi entra piano un basso tenuto senza cassa: niente drop
+test('un build-up senza drop si spegne quando tornano i bassi', async () => {
+  const sr = 16000, P = 60 / 124, bar = 4 * P, x = new Float32Array(Math.round(40 * bar * sr));
+  let seed = 1; const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
+  for (let i = 0; i < x.length; i++) {
+    const t = i / sr, b = t / bar, k = t % P, h = (t + P / 2) % P;
+    const kick = b < 20 ? 0.3 * Math.sin(2 * Math.PI * 55 * k) * Math.exp(-k * 14) : 0;
+    const bass = b < 26 ? 0 : 0.1 * Math.min(1, (b - 26) / 4) * Math.sin(2 * Math.PI * 70 * t);
+    const rise = b >= 20 && b < 26 ? 0.03 * Math.pow(1.4, b - 20) : 0;
+    x[i] = kick + bass + (0.05 * Math.exp(-h * 60) + rise) * noise();
+  }
+  let up = 0; const r = await run({ sr, x }, { hook: E => E.on('buildup', () => up++) }), names = r.events.map(e => e.ev);
+  assert.ok(up, 'il build-up va riconosciuto');
+  assert.ok(!names.includes('drop'), 'non doveva esserci un drop: ' + names.join());
+  assert.strictEqual(r.S.building, false);
+});

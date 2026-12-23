@@ -84,7 +84,7 @@ const Mente = typeof Worker === 'undefined' || typeof Ears === 'undefined' ? nul
   function load() {
     if (worker) return;
     M.state = 'carica';
-    try { worker = new Worker('js/yamnet-worker.js?v=29', { type: 'module' }); } catch (e) { return fail(e.message); }
+    try { worker = new Worker('js/yamnet-worker.js?v=30', { type: 'module' }); } catch (e) { return fail(e.message); }
     worker.onerror = e => fail(e.message || 'worker non partito');
     worker.onmessage = ev => {
       const d = ev.data;

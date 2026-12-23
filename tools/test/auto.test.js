@@ -20,16 +20,18 @@ function setup() {
       LOG: [], vtime: () => env.now,
       on: (ev, f) => { (handlers[ev] = handlers[ev] || []).push(f); },
     },
-    Stage: { on: false, bar: 0, dropUntil: 0, drop() {} },
+    Stage: { on: false, bar: 0, dropUntil: 0, drop(src, dest) { env.dest = dest; } },
+    Director: { trans: null, dance: null, pending: null, world: 'bologna', bar: 0, chapterStart: 0, now: () => env.now, barsFor: s => s / 2, depart() { env.trips++; this.trans = { dest: 'marte' }; } },
+    Friends: { cur: null, meet(id) { this.cur = { id }; } }, trips: 0,
     Hourglass: { reset() {} }, Teatro: { enter() {} },
     btn: { textContent: '' },
   };
   const sb = {
-    Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Teatro: env.Teatro, Math,
+    Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Teatro: env.Teatro, Director: env.Director, Friends: env.Friends, castOf: () => ['bruna'], pick: a => a[0], Math,
     performance: { now: () => env.now * 1000 },
     $: () => env.btn,
     sober: () => env.Ears.S.genre === 'chill',
-    setMode: stage => { env.Stage.on = stage; },
+    setMode: stage => { env.Stage.on = stage; env.Friends.cur = null; Object.assign(env.Director, { trans: null, dance: null, pending: null }); },
   };
   vm.createContext(sb);
   vm.runInContext(SRC + '\nglobalThis.Auto = Auto;', sb);
@@ -155,4 +157,64 @@ test('nel chill un drop non porta sul palco, con gli altri generi sì', () => {
     emit('lock'); emit('drop', {});
     assert.strictEqual(A.view, view, genre);
   }
+});
+
+// sul palco, pronto per l'uscita
+function onStage() {
+  const x = setup();
+  x.run(4, x.music); x.emit('lock'); x.emit('riff'); x.run(10, x.music);
+  assert.strictEqual(x.A.view, 'stage');
+  return x;
+}
+
+test('build-up, break e drop restano sul palco anche oltre i 60 s', () => {
+  const { A, S, env, run, music } = onStage();
+  S.breakdown = true; run(70, music); assert.strictEqual(A.view, 'stage');
+  S.breakdown = false; S.building = true; run(10, music); assert.strictEqual(A.view, 'stage');
+  S.building = false; env.Stage.dropUntil = 8; run(10, music); assert.strictEqual(A.view, 'stage');
+  env.Stage.bar = 8; run(1, music); assert.strictEqual(A.view, 'adventure');
+});
+
+test('chi parte, arriva: il palco aspetta la fine del viaggio, poi tocca a un amico', () => {
+  const { A, env, run, music } = onStage();
+  run(62, music);
+  assert.strictEqual(env.trips, 1);
+  run(25, music); assert.strictEqual(A.view, 'adventure', 'in viaggio non si torna sul palco');
+  env.Director.trans = null; run(1, music); assert.strictEqual(A.view, 'stage');
+  run(62, music); assert.strictEqual(A.view, 'adventure');
+  assert.strictEqual(env.trips, 1); assert.ok(env.Friends.cur);
+  run(20, music); assert.strictEqual(A.view, 'adventure');
+  env.Friends.cur = null; run(1, music); assert.strictEqual(A.view, 'stage');
+});
+
+test('un viaggio che non finisce mai non blocca la regia', () => {
+  const { A, run, music } = onStage();
+  run(62, music); run(46, music);
+  assert.strictEqual(A.view, 'stage');
+});
+
+test('il drop in viaggio porta sul palco nel mondo di arrivo; nel lento il viaggio continua', () => {
+  for (const [genre, view, dest] of [['elettronica', 'stage', 'marte'], ['chill', 'adventure', undefined]]) {
+    const { A, S, env, run, music, emit } = onStage();
+    S.genre = genre; run(62, music); emit('drop', {});
+    assert.strictEqual(A.view, view); assert.strictEqual(env.dest, dest);
+  }
+});
+
+test('il riff che porta sul palco non fa partire anche un balletto; durante un\'uscita sì', () => {
+  const { A, run, music, emit } = setup();
+  run(4, music); emit('lock');
+  assert.ok(A.goingToStage());
+  emit('riff'); run(10, music); run(62, music);
+  assert.ok(!A.goingToStage());
+});
+
+test('i cambi di genere non fanno ballare le viste e non azzerano il riff', () => {
+  const { A, S, env, run, music, emit } = onStage();
+  emit('genre');                              // il primo giudizio non è un cambio
+  emit('genre'); run(4, music); assert.strictEqual(A.view, 'stage', 'appena salito sul palco ci resta');
+  run(20, music); emit('genre'); run(1, music);
+  assert.strictEqual(A.reason, 'cambio canzone/tempo');
+  env.Director.trans = null; run(15, music);
+  assert.strictEqual(A.view, 'stage', 'finita l\'uscita torna subito, senza cercare di nuovo il riff');
 });
