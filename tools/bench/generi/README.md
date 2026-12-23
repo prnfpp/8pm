@@ -1,0 +1,86 @@
+# Banco delle scene: Otto può riconoscere il tipo di musica?
+
+Prove fatte prima di scrivere le "scene" (direttore d'orchestra, club, valzer...). L'app non è stata modificata.
+Il modello provato è **YAMNet** (Google, 521 classi di suoni, 4 MB), che gira nel browser con `@mediapipe/tasks-audio`.
+
+## Dati
+
+| Raccolta | Brani | A cosa serve |
+|---|---|---|
+| GTZAN | 999 (uno illeggibile) | 10 generi |
+| Ballroom (ISMIR 2004) | 698 | valzer, tango, samba, rumba, cha cha, swing |
+| FMA | 876 | **verifica indipendente**: altri artisti, altra codifica; anche techno, house, drum and bass |
+| FLEURS italiano | 480 prove da 30 s | parlato e brusio di 4 e 8 voci |
+| ESC-50 | 2000 | rumori d'ambiente |
+
+Condizioni: pulito, "mic" (riverbero, cassa piccola e fruscio **simulati**), brusio con la musica a +6, 0 e -6 dB. Nessuna prova con un microfono vero.
+
+## Risultati
+
+### 1. Sapere se è musica: sì
+
+Regola: media di "Music" su 5 s sopra 0,5 per 3 s di fila (`risveglio.py`).
+
+| | Oggi (aggancio del ritmo) | YAMNet, mic | YAMNet, voci forti quanto la musica |
+|---|---|---|---|
+| Classica (GTZAN + FMA; ultima colonna solo GTZAN) | 43% | 97%, in 7 s | 97%, in 7 s |
+| Parlato e brusio, 480 prove | non misurato qui (vedi `../README.md`) | 0% | 0% |
+| Rumori ESC-50, "Music" medio sopra 0,5 | non misurato | 1% | |
+
+"Oggi" è misurato sul segnale pulito e su un brano GTZAN ogni due. Il parlato di FMA (radio, a volte con musica sotto) sveglia nel 14% dei casi.
+
+### 2. I sei generi di oggi sono spesso sbagliati
+
+`seigeneri.py`: techno, house, hip hop, rock, metal, disco e pop.
+
+| | `ears.js` (pulito) | YAMNet + modello lineare (mic) |
+|---|---|---|
+| GTZAN | 32% | 78% |
+| FMA | 17% | 60% |
+
+`ears.js` chiama hip hop il 50% della techno e il 40% della house, ed elettronica solo il 10%. Causa probabile: `voc` dovrebbe contare le sillabe ma conta gli attacchi in una banda dove suonano anche i synth. Vale 1,67 nella techno e 1,47 nell'hip hop: non distingue, eppure pesa +1,4 per l'hip hop e -0,9 per l'elettronica. Anche `ff` (cassa dritta) è quasi uguale, 0,66 e 0,64.
+I brani senza genere entro 30 s contano come errori; contando solo quando decide, `ears.js` è al 39% e al 25%.
+
+### 3. La famiglia della scena: solo con soglia alta
+
+Verifica incrociata su GTZAN, Ballroom e FMA, ascolto mic, soglia 0,7, solo YAMNet (`unione.py`). Qui i numeri sui soli brani FMA, i più onesti:
+
+| Famiglia | Trova | Precisione |
+|---|---|---|
+| Classica | 40% | 83% |
+| Jazz e blues | 30% | 71% |
+| Latino | 19% | 53% |
+| Reggae | 10% | 31% |
+| Valzer | 4% | 13% |
+
+Brani da palco mandati per sbaglio in una scena: 6%. Senza soglia: 42%.
+
+- **Errore evitato:** imparando solo da GTZAN e Ballroom i numeri sembravano ottimi (valzer 78%), ma su FMA crollavano (24%) e la techno diventava reggae nel 56% dei casi. Il modello riconosceva in parte la raccolta: GTZAN e Ballroom si distinguono all'88%.
+- Unire le misure ritmiche di `ears.js` cambia poco. Allargare le famiglie neppure risolve.
+- Le etichette FMA sono rumorose (i "valzer" sono scelti dal titolo, "reggae" comprende il dub elettronico): parte degli errori è nelle etichette.
+
+### 4. Il 3/4 si riconosce dal ritmo, non dal timbro
+
+`trequarti.py`: autocorrelazione degli attacchi, multipli di 3 contro multipli di 2 e 4.
+
+- Regola secca, senza allenamento: trova l'89% dei valzer di Ballroom, 4% di falsi sugli altri balli.
+- Con un modello lineare e soglia 0,85: 87% trovati, 1% di falsi.
+- Inganni: blues 13% e classica 10% (terzine e veri 3/4), parlato 24%. Va usato solo dopo aver deciso che è musica.
+- Su FMA solo il 18% dei brani con "valzer" nel titolo supera la soglia: titoli poco affidabili o rubato, da ascoltare a mano.
+
+### 5. Il volume conta moltissimo
+
+`livello.py`: a -20 dBFS è il riferimento; a -30 il genere più probabile cambia nel 34% dei casi, a -50 "Music" supera 0,5 solo nel 61%, a -60 nel 4%. Il segnale va portato a -20 dBFS prima di YAMNet.
+
+### 6. Tempi e peso
+
+- Prima scena giusta in circa 6-10 s; passaggio tra due scene in 10-12 s, ma nel 25-42% dei casi non avviene entro 30 s (`regia.py`, solo GTZAN e Ballroom).
+- Chromium: 3-8 ms per analisi, 25-37 ms con CPU rallentata 6 volte; una analisi al secondo. Modello 4 MB, motore MediaPipe 23 MB non compressi.
+
+## Rifare le prove
+
+Python con `ai-edge-litert numpy scipy scikit-learn soundfile remotezip pandas`; la forma della cartella dati è in testa a `estrai.py`.
+
+1. `scarica_fma.py <dati>`, poi `estrai.py` per ogni condizione (`pulito.npz`, `mic.npz`...; con gruppo `fma`: `fma_pulito.npz`, `fma_mic.npz`, `fma_brusio6.npz`).
+2. `oggi.js` su GTZAN e Ballroom (`oggi.json`, uno ogni 2) e su FMA convertito in WAV 16 bit (`oggi_fma.json`, tutti).
+3. `analizza.py`, `esterna.py`, `regia.py`, `risveglio.py`, `unione.py`, `seigeneri.py` con `<cartella npz> <yamnet_class_map.csv>`; `trequarti.py` e `livello.py` leggono direttamente l'audio.
