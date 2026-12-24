@@ -23,11 +23,22 @@
   button.rec { background:#ff4a4a; color:#fff; box-shadow:3px 3px 0 #7a1f1f; }
   select, input[type=text] { background:#0d0b1a; color:var(--fg); border:2px solid var(--line); padding:5px 6px; }
   label { font-size:12px; color:var(--dim); display:flex; gap:6px; align-items:center; }
-  #stage { display:grid; grid-template-columns: 2fr 1fr; gap:14px; }
-  #view { position:relative; background:#000; aspect-ratio:16/9; overflow:hidden; }
-  #view video, #view canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
-  #view video.mirror, #view canvas.mirror { transform:scaleX(-1); }
-  #otto { width:100%; aspect-ratio:1; image-rendering:pixelated; background:#120c1f; display:block; }
+  #stage { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  #view { position:relative; background:#000; line-height:0; max-width:100%; }
+  #scena { display:block; max-width:100%; max-height:min(76vh, 760px); max-height:min(76dvh, 760px); }
+  /* il video vero sta dietro al canvas: deve restare nella pagina, o Safari lo ferma */
+  #video { position:absolute; left:0; top:0; width:2px; height:2px; opacity:0; pointer-events:none; }
+  #count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:min(40vw, 220px); font-weight:700; line-height:1; color:var(--accent); text-shadow:6px 6px 0 #120c1f; pointer-events:none; }
+  #guide { position:absolute; left:8px; bottom:8px; line-height:1.3; font-size:14px; font-weight:700; background:#120c1f; color:var(--accent); padding:6px 8px; pointer-events:none; }
+  #guide:empty { display:none; }
+  #controls { justify-content:center; }
+  #view { scroll-margin-top:6px; }
+  #btnRec { font-size:16px; padding:12px 20px; min-width:170px; }
+  #otto { width:132px; height:132px; image-rendering:pixelated; background:#120c1f; display:block; }
+  #clip { display:none; }
+  #clipVideo { display:block; max-width:100%; max-height:60vh; background:#000; margin-bottom:12px; }
+  summary { cursor:pointer; font-size:13px; color:var(--accent); }
+  [hidden] { display:none !important; }
   #status { font-size:13px; min-height:1.4em; }
   #beat { display:inline-flex; gap:4px; vertical-align:middle; }
   #beat i { width:10px; height:10px; background:#3b3561; display:inline-block; }
@@ -44,7 +55,14 @@
   #saved li { font-size:13px; margin:4px 0; display:flex; gap:8px; align-items:center; }
   #saved ul { margin:0; padding-left:18px; }
   .hint { font-size:12px; color:var(--dim); }
-  @media (max-width:800px) { #stage { grid-template-columns: 1fr; } }
+  @media (max-width:800px) {
+    body { padding:10px; }
+    h1 { font-size:14px; letter-spacing:2px; }
+    button { padding:11px 14px; }
+    select, input[type=text] { font-size:16px; }        /* sotto i 16px iPhone ingrandisce la pagina */
+    #controls2 label { flex:1 1 auto; }
+    .bar { overflow-x:auto; } .cell { flex:none; }
+  }
 </style>
 </head>
 <body>
@@ -55,30 +73,50 @@
   </div>
 
   <div class="panel">
-    <p>Balla davanti alla webcam o carica un video: lo strumento trova i punti del corpo, li aggancia ai battiti della musica e li traduce nelle pose di Otto, mezzo battito per mezzo battito. Poi puoi ritoccare pose e tempo e insegnare a Otto le battute che ti piacciono.</p>
-    <p class="hint" style="margin-top:6px">Consigli: corpo intero nell'inquadratura, camera ferma, una persona sola, musica con un battito chiaro. Fai partire la musica qualche secondo prima di ballare: servono circa 7 secondi per agganciare il tempo. Dal vivo la musica deve uscire dalle casse, così il microfono la sente.</p>
+    <p>Balla davanti alla webcam o carica un video, da solo o fino a quattro persone: Otto balla come te, i suoi amici come i tuoi. Oppure è Otto a mostrare i passi e tu li copi. Alla fine scarichi il video.</p>
+    <details style="margin-top:6px"><summary>Consigli per la ripresa</summary>
+      <p class="hint" style="margin-top:6px">Corpo intero nell'inquadratura, camera ferma, luce davanti e non alle spalle. Chi balla deve occupare almeno metà dell'altezza: da più lontano non viene riconosciuto. In gruppo state affiancati, senza coprirvi; col telefono giratelo in orizzontale. La musica deve uscire dalle casse, così il microfono la sente: falla partire qualche secondo prima, servono circa 7 secondi per agganciare il tempo. Le immagini restano sul tuo dispositivo.</p>
+    </details>
   </div>
 
   <div class="panel row">
-    <label class="secondary" style="cursor:pointer"><button class="secondary" id="btnFile">CARICA VIDEO</button><input type="file" id="file" accept="video/*" hidden></label>
-    <button class="secondary" id="btnCam">WEBCAM DAL VIVO</button>
-    <button class="rec" id="btnRec" disabled>● REGISTRA</button>
-    <span id="status">Scegli un video o la webcam.</span>
-    <span id="beat"><i></i><i></i><i></i><i></i></span>
-    <span id="bpm" class="hint"></span>
+    <button id="btnCam">WEBCAM DAL VIVO</button>
+    <button class="secondary" id="btnFile">CARICA VIDEO</button><input type="file" id="file" accept="video/*" hidden>
+    <button class="secondary" id="btnFlip" hidden>GIRA CAMERA</button>
+    <span id="status" role="status">Scegli la webcam o un video.</span>
   </div>
 
   <div id="stage">
-    <div id="view" class="panel" style="padding:0"><video id="video" playsinline></video><canvas id="skel"></canvas></div>
-    <div class="panel"><h2>OTTO TI COPIA</h2><canvas id="otto" width="66" height="66"></canvas><p class="hint" id="live">La posa di Otto segue la tua in tempo reale.</p></div>
+    <div id="view"><video id="video" playsinline></video><canvas id="scena" width="1280" height="720"></canvas><div id="count"></div><div id="guide"></div></div>
+    <div class="row" id="controls">
+      <button class="rec" id="btnRec" disabled>● REGISTRA</button>
+      <span id="beat"><i></i><i></i><i></i><i></i></span>
+      <span id="bpm" class="hint"></span><span id="live" class="hint"></span>
+    </div>
+    <div class="row" id="controls2" style="justify-content:center">
+      <label>Chi guida <select id="mode"><option value="copia">Otto balla come me</option><option value="maestro">Io ballo come Otto</option></select></label>
+      <label>Durata <select id="dur"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="60">60 s</option><option value="0">finché non fermo</option></select></label>
+      <label>Formato <select id="fmt"><option value="v">verticale</option><option value="o">orizzontale</option></select></label>
+      <label><input type="checkbox" id="names" checked> nomi</label>
+      <label><input type="checkbox" id="bones"> punti del corpo</label>
+      <button class="secondary" id="btnCast">CAMBIA PERSONAGGI</button>
+    </div>
   </div>
+
+  <div class="panel" id="clip">
+    <h2>IL TUO VIDEO</h2>
+    <video id="clipVideo" controls playsinline></video>
+    <div class="row"><button id="btnSaveClip">⬇ SCARICA MP4</button><button class="secondary" id="btnShare" hidden>CONDIVIDI</button><span id="clipInfo" class="hint"></span></div>
+  </div>
+  <p class="hint" id="teach"></p>
 
   <div class="panel" id="result" style="display:none">
     <h2>LE TUE BATTUTE</h2>
-    <p class="hint">Ogni riga è una battuta, ogni riquadro mezzo battito. Clicca un riquadro per correggerlo, clicca il numero della battuta per escluderla. I riquadri più scuri sono quelli in cui lo strumento è meno sicuro.</p>
+    <p class="hint">Sono i passi di chi fa Otto. Ogni riga è una battuta, ogni riquadro mezzo battito. Clicca un riquadro per correggerlo, clicca il numero della battuta per escluderla. I riquadri più scuri sono quelli in cui lo strumento è meno sicuro.</p>
     <div class="row" style="margin:10px 0">
       <label>Sposta il tempo <input type="range" id="offset" min="-250" max="250" step="10" value="0"> <span id="offsetVal">0 ms</span></label>
       <button class="secondary" id="btnPlay">▶ ANTEPRIMA</button>
+      <canvas id="otto" width="66" height="66"></canvas>
     </div>
     <div id="bars"></div>
     <div class="panel" id="editor" style="margin-top:10px">
@@ -107,12 +145,15 @@
   </div>
 </main>
 
-<script src="js/util.js?v=21"></script>
-<script src="js/demo.js?v=21"></script>
-<script src="js/ears.js?v=28"></script>
-<script src="js/character.js?v=28"></script>
-<script src="js/dances.js?v=30"></script>
-<script src="js/pose2otto.js?v=21"></script>
-<script type="module" src="js/scuola.js?v=21"></script>
+<script src="js/util.js?v=31"></script>
+<script src="js/demo.js?v=31"></script>
+<script src="js/ears.js?v=31"></script>
+<script src="js/character.js?v=31"></script>
+<script src="js/dances.js?v=31"></script>
+<script src="js/cast.js?v=31"></script>
+<script src="js/pose2otto.js?v=31"></script>
+<script src="js/persone.js?v=31"></script>
+<script src="js/scena.js?v=31"></script>
+<script type="module" src="js/scuola.js?v=31"></script>
 </body>
 </html>

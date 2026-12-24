@@ -1,18 +1,30 @@
 // ---------------------------------------------------------------- scuola di ballo: registra, traduce, ritocca, insegna
 import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+import * as Clip from './clip.js?v=31';
 
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const PHONE = matchMedia('(pointer: coarse)').matches;
+// sul telefono il modello leggero, sul computer quello più preciso
+const MODEL_NAME = PHONE ? 'pose_landmarker_lite' : 'pose_landmarker_full';
+const MODEL = `https://storage.googleapis.com/mediapipe-models/pose_landmarker/${MODEL_NAME}/float16/1/${MODEL_NAME}.task`;
 const KEY = 'otto.balli';
-const video = $('video'), skel = $('skel'), sg = skel.getContext('2d');
-const otto = $('otto'), og = otto.getContext('2d'); og.imageSmoothingEnabled = false;
-const look = randomLook();
+const MAX_PEOPLE = 4;
+const COLORS = ['#ffcc3d', '#4fd8ff', '#ff6fb5', '#7cff4f'];
+const scena = $('scena'), cg = scena.getContext('2d');
+let look, friends;
+function newCast() { look = randomLook(); friends = Object.keys(CAST).sort(() => Math.random() - 0.5).slice(0, MAX_PEOPLE - 1); }
+newCast();
+const who = slot => slot === 0 ? { name: 'Otto', look } : { name: CAST[friends[slot - 1]].name, look: CAST[friends[slot - 1]].look };
 
 Ears.TUNE.voiceGate = false;   // qui la musica c'è di sicuro: il filtro contro le voci farebbe solo perdere battiti
-let landmarker = null, source = null, running = false;
-let frames = [], beats = [], recording = false, recFrames = [], recBeats = [], recFrom = 0, recStart = 0;
-const REC_MAX = 300;   // registrazione al massimo 5 minuti
+let landmarker = null, source = null, running = false, mirror = false, facing = 'user', lock = null;
+let beats = [], recording = false, clip = null, counting = null, recFrames = [], recBeats = [], recFrom = 0, recStart = 0;
+const REC_MAX = 300;   // i passi: al massimo 5 minuti
+const CLIP_MAX = 90;   // la clip: al massimo un minuto e mezzo, per non riempire la memoria del telefono
+let onCPU = false, slow = 0;
 let bars = [], sel = null, offsetMs = 0, playing = null;
+let fmt = innerHeight > innerWidth ? 'v' : 'o', mode = 'copia';
+const people = Persone.create(MAX_PEOPLE);
 const status = s => $('status').textContent = s;
 
 // ---------------------------------------------------------------- MediaPipe
@@ -20,7 +32,8 @@ async function loadLandmarker() {
   if (landmarker) return landmarker;
   status('Carico il riconoscimento del corpo…');
   const fs = await FilesetResolver.forVisionTasks(MP);
-  landmarker = await PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' }, runningMode: 'VIDEO', numPoses: 1 });
+  const make = delegate => PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: MAX_PEOPLE, minPoseDetectionConfidence: 0.3 });   // soglia più bassa del normale: chi balla in gruppo sta più lontano
+  landmarker = await make('GPU').catch(() => { onCPU = true; return make('CPU'); });
   return landmarker;
 }
 
@@ -29,90 +42,138 @@ async function useFile(file) {
   stopAll();
   await loadLandmarker();
   // un elemento nuovo per ogni video: Web Audio lega l'elemento a un solo contesto audio
-  const v = video.cloneNode(); v.id = 'video'; video.replaceWith(v);
-  v.src = URL.createObjectURL(file); v.classList.remove('mirror'); skel.classList.remove('mirror');
-  v.controls = false; v.muted = false;
-  await new Promise(r => v.onloadedmetadata = r);
+  const old = $('video'), v = old.cloneNode(); URL.revokeObjectURL(old.src); old.replaceWith(v);
+  v.src = URL.createObjectURL(file); v.controls = false; v.muted = false; mirror = false;
+  await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('formato non leggibile da questo browser')); });
   await Ears.start('element', v);
-  source = 'file';
-  status('Video pronto. Premi Registra: il video riparte dall\'inizio.');
-  $('btnRec').disabled = false;
-  v.currentTime = 0; await v.play();
+  source = 'file'; $('dur').value = '0';
+  v.currentTime = 0;
   v.onended = () => { if (recording) stopRec(); };
-  loop();
+  ready('Video pronto. Premi Registra: si parte da dove è il video.');
+  // Safari può non far partire l'audio se è passato troppo tempo dal tocco
+  await v.play().catch(() => status('Tocca il riquadro per far partire il video.'));
+}
+const openCam = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
+async function showCam() {
+  const v = $('video'), stream = await openCam();
+  v.srcObject = stream; v.muted = true;
+  // allo specchio solo la camera frontale (sul computer non dichiara da che parte guarda)
+  mirror = stream.getVideoTracks()[0].getSettings().facingMode !== 'environment';
+  await v.play();
 }
 async function useCam() {
   stopAll();
-  await loadLandmarker();
-  const v = $('video');
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
-  v.srcObject = stream; v.muted = true; v.classList.add('mirror'); skel.classList.add('mirror');
-  await v.play();
+  // prima il permesso, subito dopo il tocco; il modello si carica mentre ci si mette in posa
+  await showCam();
+  source = 'cam'; $('dur').value = '30';
   await Ears.start('mic');
-  source = 'cam';
-  status('Webcam e microfono accesi. Fai partire la musica, poi premi Registra.');
-  $('btnRec').disabled = false;
-  loop();
+  await loadLandmarker();
+  ready('Webcam e microfono accesi. Fai partire la musica, poi premi Registra.');
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  $('btnFlip').hidden = !(PHONE && cams.length > 1);
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => lock = l).catch(() => {});
 }
+async function flipCam() {
+  if (recording || counting) return;
+  facing = facing === 'user' ? 'environment' : 'user';
+  $('video').srcObject.getTracks().forEach(t => t.stop());
+  people.reset(); Scena.reset();
+  await showCam();
+}
+function ready(msg) { people.reset(); Scena.reset(); $('btnRec').disabled = false; $('stage').classList.add('on'); Clip.preload(); status(msg); loop(); if (PHONE) $('view').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function stopAll() {
-  running = false; recording = false;
+  cancelCount(); if (recording) stopRec();
+  running = false; $('btnRec').disabled = true; $('btnFlip').hidden = true;
+  if (lock) { lock.release().catch(() => {}); lock = null; }
   const v = $('video');
   if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
   v.pause(); Ears.stop();
 }
 
-// ---------------------------------------------------------------- ciclo: posa, scheletro, Otto dal vivo
-let lastVideoT = -1;
+// ---------------------------------------------------------------- ciclo: persone, pose, scena
+let lastVideoT = -1, nextDetect = 0, lastDraw = 0, loopId = 0;
 function loop() {
-  if (running) return; running = true;
-  const step = () => {
-    if (!running) return;
+  running = true; const id = ++loopId;
+  const step = now => {
+    if (!running || id !== loopId) return;
     requestAnimationFrame(step);
     Ears.tick();
     const v = $('video');
-    if (v.readyState >= 2 && v.currentTime !== lastVideoT) {
+    // il riconoscimento lascia sempre respiro al disegno: su un telefono lento si fa meno spesso
+    if (v.readyState >= 2 && v.currentTime !== lastVideoT && now >= nextDetect) {
       lastVideoT = v.currentTime;
-      const res = landmarker.detectForVideo(v, performance.now());
-      const L = res.landmarks && res.landmarks[0];
-      drawSkeleton(L, v);
-      if (L) {
-        const f = { t: Ears.vtime(), L: L.map(p => ({ x: p.x, y: p.y, v: p.visibility })) };
-        frames.push(f); if (frames.length > 300) frames.shift();
-        if (recording && f.t >= recFrom) recFrames.push(f);
-        const pose = PoseMap.toOtto(f.L, PoseMap.calibrate(frames.slice(-90).map(x => x.L)));
-        drawOtto(og, pose, 1); $('live').textContent = `braccia: ${pose.a.join(' / ')} · gambe: ${pose.l} · sicurezza ${Math.round(pose.conf * 100)}%`;
-      }
+      const t0 = performance.now(); detect(v, t0);
+      const took = performance.now() - t0; nextDetect = performance.now() + took * 0.5;
+      // senza accelerazione grafica vera la strada "GPU" è la più lenta: dopo un po' di fotogrammi lenti si passa al processore
+      slow = took > 150 ? slow + 1 : 0;
+      if (slow > 3 && !onCPU && !recording) { onCPU = true; const lm = landmarker; lm.setOptions({ baseOptions: { delegate: 'CPU' } }).catch(e => console.warn(e)); }
     }
-    if (recording && Ears.vtime() - recStart > REC_MAX) stopRec();
+    if (now - lastDraw > 30) { lastDraw = now; drawScene(v, now / 1000); }
+    const len = Ears.vtime() - recStart, max = +$('dur').value || REC_MAX;
+    if (recording) {
+      $('btnRec').textContent = `■ FERMA ${Math.floor(len / 60)}:${String(Math.floor(len % 60)).padStart(2, '0')}`;
+      if (clip && len > CLIP_MAX) endClip();
+      if (len > max) stopRec();
+    }
     const S = Ears.S;
     $('bpm').textContent = S.locked ? `${Math.round(S.bpm)} BPM` : (S.running ? 'cerco il tempo…' : '');
     [...$('beat').children].forEach((el, i) => el.classList.toggle('on', S.locked && S.inBar === i));
   };
   requestAnimationFrame(step);
 }
-Ears.on('beat', d => { const b = { t: Ears.S.lastBeatT, inBar: d.inBar, P: Ears.S.P }; beats.push(b); if (beats.length > 64) beats.shift(); if (recording && b.t >= recFrom) recBeats.push(b); });
-
-function drawSkeleton(L, v) {
-  const w = skel.width = skel.clientWidth, h = skel.height = skel.clientHeight;
-  sg.clearRect(0, 0, w, h); if (!L) return;
-  // il video è "contain": calcola il riquadro reale
-  const ar = (v.videoWidth || 16) / (v.videoHeight || 9), W = Math.min(w, h * ar), H = W / ar, ox = (w - W) / 2, oy = (h - H) / 2;
-  const P = i => [ox + L[i].x * W, oy + L[i].y * H];
-  sg.strokeStyle = '#ffcc3d'; sg.lineWidth = 3;
-  for (const [a, b] of [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]]) {
-    sg.beginPath(); sg.moveTo(...P(a)); sg.lineTo(...P(b)); sg.stroke();
-  }
+function detect(v, now) {
+  const res = landmarker.detectForVideo(v, now), aspect = v.videoWidth / v.videoHeight;
+  const vis = people.update((res.landmarks || []).map(L => Persone.normalize(L, aspect, mirror)), now / 1000, recording);
+  for (const k of vis) if (k.seen === now / 1000) k.pose = PoseMap.toOtto(k.L, PoseMap.calibrate(k.hist), k.pose);
+  const first = vis.find(k => k.slot === 0 && k.seen === now / 1000), t = Ears.vtime();
+  // si insegnano i passi di chi fa Otto
+  if (first && recording && t >= recFrom) recFrames.push({ t, L: first.L });
+  const feet = k => k.L[27].v > 0.4 && k.L[28].v > 0.4;
+  $('guide').textContent = !vis.length ? 'Non vedo nessuno: il corpo deve occupare almeno metà dell\'altezza' : !vis.every(feet) ? 'Fai un passo indietro: non vedo i piedi' : '';
+  $('live').textContent = !vis.length ? '' : vis.length === 1 ? 'In pista: 1 persona' : `In pista: ${vis.length} persone`;
 }
-function drawOtto(g, pose, scale) {
+function drawScene(v, t) {
+  const S = Ears.S, vis = people.visible(t), dress = k => Object.assign({ slot: k.slot, color: COLORS[k.slot] }, who(k.slot));
+  const you = vis.map(k => Object.assign(dress(k), { L: k.L }));
+  let dancers = vis.filter(k => k.pose).map(k => Object.assign(dress(k), { x: k.b.x, pose: Object.assign({}, k.pose, { conf: undefined, happy: true }) }));
+  if (mode === 'maestro') {
+    const pose = teacherPose(t);
+    dancers = dancers.length ? dancers.map(d => Object.assign(d, { pose })) : [Object.assign({ slot: 0, color: COLORS[0], x: 0, pose }, who(0))];
+  } else if (!dancers.length) dancers = [Object.assign({ slot: 0, color: COLORS[0], x: 0, pose: { a: ['down', 'wave'], l: 'stand' } }, who(0))];
+  Scena.draw(cg, fmt, { video: v, mirror, people: you, dancers, t, genre: S.genre, beat: S.locked ? S.beat : 0, hit: S.locked ? Math.exp(-Math.max(0, Ears.vtime() - S.lastBeatT) * 5) : 0, names: $('names').checked, skeleton: $('bones').checked });
+}
+
+// "Balla come Otto": Otto propone un passo alla volta e lo ripete per due battute, così lo si impara e lo si balla.
+// Tutti fanno lo stesso passo. Finché il tempo non è agganciato va a 100 BPM.
+let lesson = { bar: -1, move: null };
+function teacherPose(t) {
+  const S = Ears.S, beat = S.locked ? S.beat - S.inBar : 0;
+  const pos = S.locked ? S.inBar + Ears.phase(Ears.vtime()) : (t / 0.6) % 4, bar = S.locked ? beat / 4 : Math.floor(t / 2.4);
+  if (lesson.locked !== S.locked || bar - lesson.bar >= 2 || bar < lesson.bar || !lesson.move) lesson = { bar, locked: S.locked, move: buildRoutine(danceGenre(), 1, 0.7) };
+  return dancePose(lesson.move, pos, 2, danceGenre());
+}
+Ears.on('beat', d => { const b = { t: Ears.S.lastBeatT, inBar: d.inBar, P: Ears.S.P }; beats.push(b); if (beats.length > 64) beats.shift(); if (recording && b.t >= recFrom) recBeats.push(b); });
+Ears.on('ended', () => { if (recording) stopRec(); status('Il microfono si è spento. Riaccendi la webcam.'); });
+
+function drawOtto(g, pose) {
   g.clearRect(0, 0, g.canvas.width, g.canvas.height);
   const p = Object.assign({}, pose); delete p.conf;
-  drawChar(g, g.canvas.width / 2 - 3, g.canvas.height - 10 - (p.y || 0), p, look, performance.now() / 1000);
+  drawChar(g, g.canvas.width / 2, g.canvas.height - 10 - (p.y || 0), p, look, performance.now() / 1000);
 }
 
-// ---------------------------------------------------------------- registrazione
+// ---------------------------------------------------------------- registrazione: la clip da scaricare e, insieme, i passi da insegnare
+function cancelCount() { if (counting) { clearInterval(counting); counting = null; $('count').textContent = ''; $('btnRec').textContent = '● REGISTRA'; } }
+function pressRec() {
+  if (counting) { cancelCount(); status('Conto alla rovescia annullato.'); return; }
+  if (recording) { stopRec(); return; }
+  if (source === 'file') { startRec(); return; }
+  // il tempo di allontanarsi dal telefono
+  let n = 5; $('count').textContent = n; $('btnRec').textContent = '✕ ANNULLA'; status('Mettiti in posa…');
+  counting = setInterval(() => { if (--n) $('count').textContent = n; else { cancelCount(); startRec(); } }, 1000);
+}
 function startRec() {
   recFrames = []; recBeats = []; recording = true; recStart = recFrom = Ears.vtime();
-  $('btnRec').textContent = '■ FERMA'; $('result').style.display = 'none';
+  $('result').style.display = 'none'; $('clip').style.display = 'none'; $('fmt').disabled = true;
   if (source === 'file') {
     // si registra da dove è il video; solo se è finito si riparte da capo, e allora i primi 2,5 s
     // non contano: l'analisi ha ancora il battito di prima del salto finché non si riallinea
@@ -120,15 +181,41 @@ function startRec() {
     if (v.ended) { v.currentTime = 0; recFrom += 2.5; }
     v.play();
   }
-  status('Registro… balla!');
+  clip = null;
+  if (Clip.supported()) try { clip = Clip.record(scena, Ears.tap()); } catch (e) { console.warn(e); }
+  status(clip ? 'Registro… balla!' : 'Registro i passi. Questo browser non sa creare il video.');
+}
+async function endClip() {
+  const c = clip; clip = null; if (!c) return;
+  try { showClip(await c.stop()); } catch (e) { $('clip').style.display = 'none'; status(`Non sono riuscito a creare il video (${e.message || e}).`); }
 }
 function stopRec() {
-  recording = false; $('btnRec').textContent = '● REGISTRA';
+  if (!recording) return;
+  recording = false; $('btnRec').textContent = '● REGISTRA'; $('fmt').disabled = false;
   if (source === 'file') $('video').pause();
-  if (recBeats.length < 8 || recFrames.length < 30) { status('Troppo poco: servono almeno due battute con il tempo agganciato. Riprova con la musica più forte o più lunga.'); return; }
-  status(`Registrate ${recFrames.length} pose e ${recBeats.length} battiti${Ears.vtime() - recStart > REC_MAX ? " (fermata da sola dopo 5 minuti)" : ""}.`);
+  if (clip) { status('Preparo il video…'); endClip(); }
+  if (mode === 'maestro') return;      // i passi sono già di Otto: non c'è niente da insegnargli
+  if (recBeats.length < 8 || recFrames.length < 30) { $('teach').textContent = recBeats.length >= 8 ? 'Per insegnare i passi a Otto non bastano le pose raccolte: il dispositivo è lento o il corpo non si vedeva bene.' : 'Per insegnare i passi a Otto servono almeno due battute con il tempo agganciato: riprova con la musica più forte o più lunga.'; return; }
+  $('teach').textContent = '';
+  sel = null; $('editor').style.display = 'none';
   build(); $('result').style.display = 'block';
 }
+
+let clipFile = null, clipUrl = null;
+function showClip(blob) {
+  const mp4 = blob.type === 'video/mp4', d = new Date(), z = n => String(n).padStart(2, '0');
+  const name = `otto-balla-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${mp4 ? 'mp4' : 'webm'}`;
+  if (clipUrl) URL.revokeObjectURL(clipUrl);
+  clipFile = new File([blob], name, { type: blob.type }); clipUrl = URL.createObjectURL(clipFile);
+  $('clipVideo').src = clipUrl; $('clip').style.display = 'block';
+  $('btnSaveClip').textContent = `⬇ SCARICA ${mp4 ? 'MP4' : 'VIDEO'}`;
+  $('btnShare').hidden = !(navigator.canShare && navigator.canShare({ files: [clipFile] }));
+  $('clipInfo').textContent = `${(blob.size / 1e6).toFixed(1).replace('.', ',')} MB${mp4 ? '' : ' · questo browser non sa scrivere MP4: il file è in WebM. Con Chrome, Edge o Safari esce in MP4.'}`;
+  status(recording ? `La clip si ferma a ${CLIP_MAX} secondi ed è pronta qui sotto; i passi continuano.` : 'Video pronto.');
+  if (!recording) $('clip').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+$('btnSaveClip').onclick = () => { const a = document.createElement('a'); a.href = clipUrl; a.download = clipFile.name; document.body.append(a); a.click(); a.remove(); };
+$('btnShare').onclick = () => navigator.share({ files: [clipFile] }).catch(e => { if (e.name !== 'AbortError') status('Condivisione non riuscita: usa Scarica.'); });
 
 // per ogni battuta (dall'"uno"), 8 pose a mezzo battito
 function build() {
@@ -167,7 +254,7 @@ function renderBars() {
       const c = document.createElement('canvas'); c.width = 22; c.height = 24; c.className = 'cell' + (sel && sel[0] === bi && sel[1] === k ? ' sel' : '') + (p.conf < 0.4 ? ' low' : '');
       c.title = `battito ${Math.floor(k / 2) + 1}${k % 2 ? ' e' : ''}`;
       const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-      drawChar(g, 11 - 3, 22 - (p.y ? 2 : 0), Object.assign({}, p, { conf: undefined }), look, 0);
+      drawChar(g, 11, 22 - (p.y ? 2 : 0), Object.assign({}, p, { conf: undefined }), look, 0);
       c.onclick = () => { sel = [bi, k]; renderBars(); openEditor(); };
       row.appendChild(c);
     });
@@ -198,6 +285,7 @@ for (const id of ['edA0', 'edA1', 'edL', 'edDy', 'edH', 'edF', 'edY', 'edSx']) $
 };
 $('offset').oninput = e => { offsetMs = +e.target.value; $('offsetVal').textContent = `${offsetMs} ms`; if (recBeats.length) build(); };
 
+const og = $('otto').getContext('2d'); og.imageSmoothingEnabled = false;
 // anteprima: le battute tenute, in fila, al tempo registrato
 $('btnPlay').onclick = () => {
   if (playing) { cancelAnimationFrame(playing); playing = null; $('btnPlay').textContent = '▶ ANTEPRIMA'; return; }
@@ -207,7 +295,7 @@ $('btnPlay').onclick = () => {
   const step = () => {
     playing = requestAnimationFrame(step);
     const hb = Math.floor((performance.now() / 1000 - t0) / (P / 2)), b = kept[Math.floor(hb / 8) % kept.length];
-    drawOtto(og, b.poses[hb % 8], 1);
+    drawOtto(og, b.poses[hb % 8]);
   };
   step();
 };
@@ -256,7 +344,18 @@ $('importFile').onchange = async e => {
 // ---------------------------------------------------------------- pulsanti
 $('btnFile').onclick = () => $('file').click();
 $('file').onchange = e => { const f = e.target.files[0]; if (f) useFile(f).catch(err => status(`Non riesco ad aprire il video: ${err.message || err}`)); };
-$('btnCam').onclick = () => useCam().catch(err => status(`Non riesco ad accendere webcam o microfono (${err.name || err}). Controlla i permessi del browser.`));
-$('btnRec').onclick = () => recording ? stopRec() : startRec();
+$('btnCam').onclick = () => useCam().catch(err => { stopAll(); status(`Non riesco ad accendere webcam o microfono (${err.name || err}). Controlla i permessi del browser.`); });
+$('btnFlip').onclick = () => flipCam().catch(err => status(`Non riesco a cambiare camera (${err.name || err}).`));
+$('btnRec').onclick = pressRec;
+$('btnCast').onclick = newCast;
+$('fmt').value = fmt; $('fmt').onchange = e => { fmt = e.target.value; Scena.reset(); };
+$('mode').onchange = e => { mode = e.target.value; };
+scena.onclick = () => { if (source === 'file' && running) { const v = $('video'); if (v.paused) { Ears.wake(); v.play().catch(() => {}); } } };
+// app in secondo piano o telefono bloccato: il disegno si ferma, quindi si chiude la clip con quello che c'è
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { cancelCount(); if (recording) stopRec(); }
+  else { Ears.wake(); if (source === 'cam' && running && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => lock = l).catch(() => {}); }
+});
+Scena.draw(cg, fmt, { video: null, people: [], dancers: [Object.assign({ slot: 0, color: COLORS[0], x: 0, pose: { a: ['down', 'wave'], l: 'stand', happy: true } }, who(0))], t: 1, beat: 0, hit: 0.5, names: true });
 renderSaved();
-window.__scuola = { get bars() { return bars; }, get recFrames() { return recFrames; }, get recBeats() { return recBeats; } };
+window.__scuola = { people, get clip() { return clipFile; }, get bars() { return bars; }, get recFrames() { return recFrames; }, get recBeats() { return recBeats; } };

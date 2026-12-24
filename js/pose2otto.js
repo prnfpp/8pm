@@ -1,6 +1,6 @@
 'use strict';
 // ---------------------------------------------------------------- dai punti del corpo alle pose di Otto
-// Riceve i 33 punti di MediaPipe Pose (coordinate dell'immagine, 0..1, y verso il basso)
+// Riceve i 33 punti di MediaPipe Pose passati da Persone.normalize (stessa unità in x e y, y verso il basso, v = visibilità)
 // e restituisce la posa di Otto più vicina: braccia, gambe, busto, testa, spostamento.
 // Le braccia si confrontano con le pose disegnate in ARMS (character.js), ricavandone gomito e mano:
 // se si aggiunge una posa nuova in ARMS, qui viene riconosciuta senza toccare nulla.
@@ -32,16 +32,20 @@ const PoseMap = (() => {
 
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-  function arm(L, sh, el, wr, outSign) {
+  const seen = p => p.v === undefined || p.v > 0.4;     // fuori dall'inquadratura MediaPipe tira a indovinare
+  const KEEP = 0.12;            // una posa nuova deve somigliare di più di così a quella di prima: evita lo sfarfallio
+
+  function arm(sh, el, wr, outSign, prev) {
+    if (!seen(wr) && !seen(el)) return { name: 'down', dist: 1 };
     const len = Math.max(1e-3, Math.hypot(el.x - sh.x, el.y - sh.y) + Math.hypot(wr.x - el.x, wr.y - el.y));
     const v = p => [outSign * (p.x - sh.x) / len, -(p.y - sh.y) / len];
     const e = v(el), h = v(wr);
     let best = 'down', bd = 1e9;
     for (const [name, t] of Object.entries(T)) {
-      const d = Math.hypot(h[0] - t.hand[0], h[1] - t.hand[1]) + 0.5 * Math.hypot(e[0] - t.el[0], e[1] - t.el[1]);
+      const d = Math.hypot(h[0] - t.hand[0], h[1] - t.hand[1]) + 0.5 * Math.hypot(e[0] - t.el[0], e[1] - t.el[1]) - (name === prev ? KEEP : 0);
       if (d < bd) { bd = d; best = name; }
     }
-    return { name: best, dist: bd };
+    return { name: best, dist: Math.max(0, bd + (best === prev ? KEEP : 0)) };
   }
 
   // calib: misure "da fermo", stimate sulla registrazione (mediana): altezza dei fianchi, lunghezza delle gambe, centro
@@ -55,7 +59,8 @@ const PoseMap = (() => {
     return { hipY: med(hipY), leg: med(leg), cx: med(cx), torso: med(torso) };
   }
 
-  function toOtto(L, calib) {
+  // prev: la posa precedente, dal vivo; per le battute registrate non serve
+  function toOtto(L, calib, prev) {
     if (!T) T = templates();
     const lSh = L[LM.lSh], rSh = L[LM.rSh], lHip = L[LM.lHip], rHip = L[LM.rHip];
     const torso = calib.torso || Math.max(1e-3, mid(lHip, rHip).y - mid(lSh, rSh).y);
@@ -63,17 +68,19 @@ const PoseMap = (() => {
     const left = lSh.x < rSh.x ? 'l' : 'r', right = left === 'l' ? 'r' : 'l';
     const P = s => ({ sh: L[LM[s + 'Sh']], el: L[LM[s + 'El']], wr: L[LM[s + 'Wr']] });
     const A = P(left), B = P(right);
-    const back = arm(L, A.sh, A.el, A.wr, -1), front = arm(L, B.sh, B.el, B.wr, 1);
+    const back = arm(A.sh, A.el, A.wr, -1, prev && prev.a[0]), front = arm(B.sh, B.el, B.wr, 1, prev && prev.a[1]);
 
     // gambe
     const hip = mid(lHip, rHip), lA = L[LM.lAnk], rA = L[LM.rAnk], leg = calib.leg || 0.4;
     const hipW = Math.max(1e-3, Math.abs(lHip.x - rHip.x));
-    const drop = (hip.y - calib.hipY) / leg;          // >0: fianchi più bassi del solito
+    const feet = seen(lA) && seen(rA);
+    const drop = !feet ? 0 : (hip.y - calib.hipY) / leg;          // >0: fianchi più bassi del solito
     const lift = Math.abs(lA.y - rA.y) / leg;          // un piede alzato
     const width = Math.abs(lA.x - rA.x) / hipW;
     const crossed = (lA.x - rA.x) * (lHip.x - rHip.x) < 0;
     let l = 'stand';
-    if (drop > 0.22) l = 'crouch';
+    if (!feet) l = 'stand';
+    else if (drop > 0.22) l = 'crouch';
     else if (drop < -0.12 && lift < 0.12) l = 'tuck';
     else if (lift > 0.15) l = 'kick';
     else if (crossed) l = 'cross';
