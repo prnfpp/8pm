@@ -5,15 +5,16 @@
 // fase del battito, battute, drop, riff/ritornelli e genere.
 const WORKLET_SRC = `
 class PGBands extends AudioWorkletProcessor {
-  constructor(o){ super(); this.pcm=o&&o.processorOptions&&o.processorOptions.pcm?new Float32Array(4096):null; this.pn=0; this.hop=Math.round(sampleRate*0.01); this.n=0; this.acc=new Float64Array(5); }
+  constructor(o){ super(); this.pcm=o&&o.processorOptions&&o.processorOptions.pcm?new Float32Array(4096):null; this.pn=0; this.hop=Math.round(sampleRate*0.01); this.n=0; this.acc=new Float64Array(5); this.x=new Float32Array(this.hop); }
   process(inputs){
     const chs=[]; let len=128;
     for(let b=0;b<5;b++){ const inp=inputs[b]; chs[b]=inp&&inp[0]; if(chs[b]) len=chs[b].length; }
     // suono grezzo per YAMNet (js/mente.js), solo se qualcuno lo ascolta
     if(this.pcm&&chs[0]) for(let i=0;i<len;i++){ this.pcm[this.pn++]=chs[0][i]; if(this.pn===4096){ this.port.postMessage({pcm:this.pcm.slice()}); this.pn=0; } }
     for(let i=0;i<len;i++){
+      this.x[this.n]=chs[0]?chs[0][i]:0;
       for(let b=0;b<5;b++){ const c=chs[b]; if(c){ const v=c[i]; this.acc[b]+=v*v; } }
-      if(++this.n>=this.hop){ const e=new Array(5); for(let b=0;b<5;b++) e[b]=Math.sqrt(this.acc[b]/this.n); this.port.postMessage({t:currentTime+(i+1)/sampleRate, e}); this.acc.fill(0); this.n=0; }
+      if(++this.n>=this.hop){ const e=new Array(5); for(let b=0;b<5;b++) e[b]=Math.sqrt(this.acc[b]/this.n); this.port.postMessage({t:currentTime+(i+1)/sampleRate, e, x:this.x.slice()}); this.acc.fill(0); this.n=0; }
     }
     return true;
   }
@@ -39,12 +40,13 @@ const Ears = (() => {
     running: false, mode: null, sens: 2, bpm: 0, locked: false, musical: false, conf: 0, beat: 0, inBar: 0, bar: 0,
     genre: null, rms: 0, intensity: 0.5, eq: new Float32Array(16), repStreak: 0, rep: null, quietFor: 0,
     scores: null, feat: null, lastBeatT: 0, nextBeatT: 0, P: 0.5, building: false, breakdown: false, breakBeats: 0, breakStart: -1, refBass: 0,
+    lead: 0,                     // anticipo delle immagini in secondi, per schermi e proiettori in ritardo
     deadFor: 0, device: '',      // secondi di silenzio digitale (microfono muto o bloccato), nome del microfono in uso
     music: null, isMusic: false, // da YAMNet (js/mente.js): quanto sembra musica (null: non disponibile), e se lo è di sicuro
     scene: null, waltz: false,   // sempre da YAMNet: 'teatro' per la classica; e se il ritmo è in 3/4
   };
   // parametri tarati sul banco di prova (tools/bench)
-  const TUNE = { learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5, voiceGate: true };   // voiceGate: false dove si sa già che c'è musica (scuola)
+  const TUNE = { neural: true, learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5, voiceGate: true, hit: 0.6 };   // voiceGate: false dove si sa già che c'è musica (scuola)
   const LOG = [];
   const handlers = {};
   const on = (ev, fn) => (handlers[ev] = handlers[ev] || []).push(fn);
@@ -60,6 +62,9 @@ const Ears = (() => {
   const tnov = new Float32Array(N), lowN = new Float32Array(N), snN = new Float32Array(N), midN = new Float32Array(N), hiN = new Float32Array(N);
   const eR = [0, 1, 2, 3, 4].map(() => new Float32Array(N)); const tR = new Float64Array(N);
   let w = 0, filled = 0, hops = 0, ref = 0, lvl = 0;   // ref: livello medio della musica (media lenta, ~20 s)
+  let neuro = null, track = null, slow = 0, hopT = 0;   // rete neurale: calcolo, inseguitore del tempo, livello medio
+  let pend = [], mq = 0, dis = 0, qH = 0, nq = 0, classic = false;                // battiti da confrontare con la rete, qualità media, disaccordo
+  let ext = null, hand = false, todo = [];              // clock MIDI, "uno" dato a mano, battiti da analizzare
   let auto = 1, env = 0;       // volume automatico e picco recente del livello
   const prevC = new Float32Array(5);
   const od = [0, 1, 2, 3, 4].map(() => ({ m: 0, v: 0.01, last: -1, hit: false }));
@@ -75,13 +80,14 @@ const Ears = (() => {
   let loudTime = 0, musicRun = 0, songActive = false, genreLead = null, genreLeadSince = 0;
   let heardAt = -99;           // ultimo giudizio di YAMNet
 
-  function resetFeatures() { Object.assign(F, { sub: 0.35, high: 0.03, ff: 0.5, voc: 0.8, hatPB: 1, flat: 0.2, rate: 2, kickMax: 0.05 }); }
+  function resetFeatures() { Object.assign(F, { sub: 0.35, high: 0.03, ff: 0.5, voc: 0.8, hatPB: 1, flat: 0.2, rate: 2, kickMax: 0.05, hitE: 0 }); }
   resetFeatures();
 
   function resetSong() {
     S.bpm = 0; S.locked = false; S.musical = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.music = null; S.isMusic = false; S.scene = null; S.waltz = false; heardAt = -99; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
     cand = 0; candN = 0; mConf = 0; mBeat = 0; disagree = 0; lastB = 0; steady = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
     simM = 0.5; simV = 0.03; barOffset = 0; downAcc = [0, 0, 0, 0]; prevBeatT = 0; resetFeatures();
+    pend = []; todo = []; mq = 0; nq = 0; qH = 0; dis = 0; classic = false; hand = false; if (track) track.reset();
     rates.voc = 0; rates.hat = 0; rates.all = 0;
   }
 
@@ -95,6 +101,11 @@ const Ears = (() => {
       input.channelCount = 1; input.channelCountMode = 'explicit';   // mono: se il suono arriva solo sul canale destro si sente lo stesso
       analyser = ctx.createAnalyser(); analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0.25;
       input.connect(analyser);
+      // rete neurale (js/neuro.js): se il file dei pesi non arriva in 4 s si usa l'analisi senza rete
+      if (TUNE.neural && typeof Neuro !== 'undefined') await Promise.race([Neuro.load(), new Promise(r => setTimeout(r, 4000))]).catch(e => console.warn('senza rete neurale:', e));
+      live();
+      const net = TUNE.neural && typeof Neuro !== 'undefined' && Neuro.ready();
+      neuro = net ? Neuro.create(ctx.sampleRate, onAct) : null; track = net ? Neuro.tracker() : null; slow = 0;
       const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
       await ctx.audioWorklet.addModule(url); live();
       node = new AudioWorkletNode(ctx, 'pg-bands', { numberOfInputs: 5, numberOfOutputs: 1, outputChannelCount: [1],
@@ -103,7 +114,7 @@ const Ears = (() => {
       const mk = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
       const chains = [[], [mk('lowpass', 150, 0.7), mk('lowpass', 150, 0.7)], [mk('bandpass', 250, 0.9)], [mk('bandpass', 1400, 0.7)], [mk('highpass', 5000, 0.7)]];
       chains.forEach((ch, b) => { let prev = input; for (const f of ch) { prev.connect(f); prev = f; } prev.connect(node, 0, b); });
-      node.port.onmessage = ev => { if (ev.data.pcm) emit('pcm', { x: ev.data.pcm, sr: c.sampleRate }); else onHop(ev.data.t, ev.data.e); };
+      node.port.onmessage = ev => { if (ev.data.pcm) emit('pcm', { x: ev.data.pcm, sr: c.sampleRate }); else onHop(ev.data.t, ev.data.e, ev.data.x); };
       fd = new Float32Array(analyser.frequencyBinCount); binHz = ctx.sampleRate / analyser.fftSize;
       chLo = Math.ceil(110 / binHz); chHi = Math.floor(2000 / binHz); chMap = new Int8Array(chHi + 1);
       for (let i = chLo; i <= chHi; i++) { const midi = 69 + 12 * Math.log2(i * binHz / 440); chMap[i] = ((Math.round(midi) % 12) + 12) % 12; }
@@ -147,7 +158,7 @@ const Ears = (() => {
     if (demo) { demo.stop(); demo = null; }
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (ctx) { ctx.close().catch(() => {}); }
-    ctx = null; node = null; analyser = null; S.running = false; S.mode = null; ref = 0; lvl = 0; auto = 1; env = 0; S.deadFor = 0; S.device = ''; resetSong();
+    ctx = null; node = null; analyser = null; neuro = null; track = null; S.running = false; S.mode = null; ref = 0; lvl = 0; auto = 1; env = 0; S.deadFor = 0; S.device = ''; resetSong();
   }
 
   function setSens(v) { S.sens = v; if (S.mode === 'mic' && input) input.gain.value = v * auto; }
@@ -167,7 +178,7 @@ const Ears = (() => {
   }
 
   // ------------------------------------------------ ogni 10 ms
-  function onHop(t, e) {
+  function onHop(t, e, x) {
     hops++;
     S.rms = e[0]; S.deadFor = e[0] < 1e-6 ? S.deadFor + 0.01 : 0;
     const loud = e[0] > GATE;
@@ -191,11 +202,17 @@ const Ears = (() => {
     if (music) { loudTime += 0.01; S.quietFor = 0; if (++musicRun > 100) songActive = true; }   // 1 s di fila: è partita
     else {
       S.quietFor += 0.01; musicRun = 0;
-      // silenzio vero: 2,5 s; solo brusio sotto la musica: 8 s (un break molto piano non deve chiudere la canzone)
-      if (S.quietFor > (loud ? 8 : 2.5) && songActive) { songActive = false; resetSong(); emit('silence'); }
+      // silenzio vero: 2,5 s; solo brusio sotto la musica: 8 s, 30 se il tempo è agganciato (un break molto piano non deve chiudere la canzone)
+      if (S.quietFor > (loud ? (S.locked ? 30 : 8) : 2.5) && songActive) { songActive = false; resetSong(); emit('silence'); }
     }
-    if (music && songActive && filled >= 400 && t - lastEst > 1) { lastEst = t; estimateTempo(t); }
-    if (S.locked) { if (hops % 5 === 0) trackPhase(t, false); clock(t); }
+    if (music && songActive && filled >= 400 && !(ext && ext.on()) && t - lastEst > 1) { lastEst = t; estimateTempo(t); }
+    if (neuro && x) {
+      // la rete è allenata su brani a volume pieno: le si porta il suono a quel livello (media lenta, ~10 s)
+      slow += (e[0] * e[0] - slow) * Math.max(0.001, 1 / (1 + 100 * loudTime));
+      hopT = t; neuro.push(x, 0.1 / Math.max(Math.sqrt(slow), GATE));
+    }
+    if (ext && ext.on()) follow(t);
+    if (S.locked) { if (!netLeads() && !(ext && ext.on()) && hops % 5 === 0) trackPhase(t, false); clock(t); }
   }
 
   function onsets(t, nv, loud) {
@@ -213,7 +230,7 @@ const Ears = (() => {
     if (pendDrop) {
       pendDrop.n++; pendDrop.acc += eR[1][(w - 1 + N) % N];
       if (pendDrop.n >= 6) {
-        if (pendDrop.acc / pendDrop.n > 0.35 * S.refBass && S.beat - lastDropBeat > 24) { lastDropBeat = S.beat; S.breakdown = false; S.breakBeats = 0; S.building = false; emit('drop', { bars: 8, fast: true, lat: +(t - pendDrop.t).toFixed(3) }); }
+        if (pendDrop.acc / pendDrop.n > Math.max(0.35 * S.refBass, TUNE.hit * F.hitE) && S.beat - lastDropBeat > 24) { lastDropBeat = S.beat; S.breakdown = false; S.breakBeats = 0; S.building = false; emit('drop', { bars: 8, fast: true, lat: +(t - pendDrop.t).toFixed(3) }); }
         pendDrop = null;
       }
     } else if (S.breakBeats >= 6 && S.locked && od[1].hit && nv[1] > 0.45 * F.kickMax && S.beat - lastDropBeat > 24) pendDrop = { t, n: 0, acc: 0 };
@@ -270,7 +287,15 @@ const Ears = (() => {
     mConf += (conf - mConf) * 0.1; mBeat += (beatP - mBeat) * 0.1;
     const m = Math.max(mConf, mBeat);
     steady = lastB && Math.abs(b / lastB - 1) < 0.03 ? steady + 1 : 0; lastB = b;
-    S.musical = !TUNE.voiceGate || (steady >= STEADY && m >= STEADY_MUSICAL) || m >= (S.locked ? STILL_MUSICAL : MUSICAL);
+    classic = (steady >= STEADY && m >= STEADY_MUSICAL) || m >= (S.locked ? STILL_MUSICAL : MUSICAL);
+    S.musical = !TUNE.voiceGate || classic || (S.locked && mq >= KEEP_Q);
+    if (netLeads()) {
+      // sotto i 72 BPM la rete di solito sta contando un battito su due: se l'analisi classica vede il doppio
+      // per 8 stime di fila, si raddoppia (tarato sulla metà pari di GTZAN e su un sesto di GiantSteps)
+      disagree = 0;
+      if (steady >= 8 && S.bpm < 72 && Math.abs(b / S.bpm / 2 - 1) < 0.04) { const half = next - P / 2; lock(2 * S.bpm, t, true, half > t ? half : next); }
+      return;
+    }
     if (!S.locked) {
       if (conf < 0.06) return;
       if (cand && Math.abs(b / cand - 1) < 0.03) candN++; else { cand = b; candN = 1; }
@@ -288,11 +313,62 @@ const Ears = (() => {
     } else disagree = Math.max(0, disagree - 1);
     if (disagree >= 9 && candN >= 7) lock(b, t, true);   // ~9 s di disaccordo coerente
   }
-  function lock(b, t, relock) {
+  function lock(b, t, relock, at) {
     S.bpm = b; S.locked = true; P = 60 / b; S.P = P; candN = 0; disagree = 0;
-    trackPhase(t, true);
+    if (at == null) trackPhase(t, true); else { next = at; while (next < t) next += P; }
+    pend = []; hand = false;
     if (relock) { beats = []; bars = []; downAcc = [0, 0, 0, 0]; }
+    if (track) downAcc = [0, 0, 0, 0];
     emit(relock ? 'tempo' : 'lock', { bpm: Math.round(b) });
+  }
+
+  // ------------------------------------------------ tempo e "uno" dalla rete neurale, ogni 20 ms
+  const LOCK_Q = 0.4;        // quanto devono cadere a tempo le attivazioni per agganciare: 0 voci su 40 prove
+  const KEEP_Q = 0.15;       // per restare "musica" dopo
+  const LEAD_Q = 0.25;       // per guidare fase e tempo
+  // chi guida: la rete dove le sue attivazioni cadono a tempo (pop, rock, hip hop, funk...), altrimenti l'analisi
+  // classica su cassa e charleston (house e techno, dove questa rete è debole)
+  const netLeads = () => !!track && S.locked && mq >= LEAD_Q;
+  function onAct(b, u, delay) {
+    const t = hopT - delay / ctx.sampleRate, T = track, st = Neuro.STEP; T.push(b, u);
+    if (ext && ext.on()) return;
+    const hp = T.tau * st, hn = t + (T.tau - T.pos) * st;     // periodo e prossimo battito secondo l'inseguitore
+    if (T.n % 10 === 0 && T.n >= 150) {
+      qH = T.quality(T.tau, T.tau - T.pos);
+      const q = nq = S.locked ? T.quality(P / st, (next - t) / st) : qH;
+      mq += (q - mq) * 0.03;                                  // ~7 s
+      S.musical = !TUNE.voiceGate || classic || (S.locked && mq >= KEEP_Q);
+      if (!S.locked && T.n >= 200 && songActive && S.quietFor === 0 && q >= (TUNE.voiceGate ? LOCK_Q : 0.1)) { mq = q; dis = 0; lock(60 / hp, hopT, false, hn); return; }
+    }
+    if (!S.locked) return;
+    // ogni battito passato si confronta con quello che ha sentito la rete: corregge fase e periodo, e vota per l'"uno"
+    if (pend.length && t >= pend[0].t + 0.08) {
+      const p = pend.shift(), a = T.around((t - p.t) / st);
+      if (netLeads()) { next += a.err * 0.4 * a.w; P = clamp(P + a.err * 0.08 * a.w, 0.27, 1.15); S.P = P; S.bpm = lerp(S.bpm, 60 / P, 0.2); }
+      for (let o = 0; o < 4; o++) downAcc[o] *= 0.97; downAcc[wrap(p.idx, 4)] += a.one;
+      let o1 = barOffset; for (let o = 0; o < 4; o++) if (downAcc[o] > downAcc[o1]) o1 = o;
+      if (!hand && downAcc[o1] > downAcc[barOffset] + 1) barOffset = o1;
+    }
+    // l'inseguitore vede un altro tempo o un'altra fase, e per 3 s ha ragione lui
+    const off = Math.abs(wrap(hn - next + P / 2, P) - P / 2), other = Math.abs(hp / P - 1) > 0.06 && Math.abs(hp / P / 2 - 1) > 0.06;
+    dis = (other || off > 0.2 * P) && qH > Math.max(LOCK_Q, nq + 0.1) ? dis + st : Math.max(0, dis - 2 * st);
+    if (dis > 3) { dis = 0; if (other) lock(60 / hp, hopT, true, hn); else { next = hn; while (next < hopT) next += P; pend = []; downAcc = [0, 0, 0, 0]; emit('resync'); } }
+  }
+
+  // clock MIDI (js/midi.js): tempo, fase e "uno" arrivano dalla console, l'audio serve solo a sapere se c'è musica
+  function follow(t) {
+    P = ext.P(); S.P = P; S.bpm = 60 / P; S.musical = true; S.conf = 1;
+    if (!S.locked) { if (songActive && S.quietFor === 0) lock(60 / P, t, false, ext.beatAfter(t)); return; }
+    next = ext.near(next);
+  }
+  // "questo è l'uno": il battito più vicino al tocco diventa il primo della battuta, fino alla prossima canzone
+  function tapOne() {
+    if (!ctx) return false;
+    let t = ctx.currentTime;
+    if (S.locked) t = S.lastBeatT + Math.round((t - S.lastBeatT) / P) * P;     // sul battito, non sul dito
+    if (ext && ext.receiving()) { ext.align(t); return true; }
+    if (!S.locked) return false;
+    barOffset = wrap(S.beat + Math.round((t - S.lastBeatT) / P), 4); hand = true; return true;
   }
 
   // fase: il pettine di battiti che raccoglie più energia negli ultimi ~6 battiti
@@ -317,13 +393,17 @@ const Ears = (() => {
 
   function clock(t) {
     if (next < t - 2 * P) next = t + P * 0.5;
-    while (t >= next) { const bt = next; next += P; fireBeat(bt); }
+    // con uno schermo in ritardo i battiti partono in anticipo; l'analisi aspetta comunque che il battito sia passato
+    while (t + Math.min(S.lead, 0.8 * P) >= next) { const bt = next; next += P; fireBeat(bt); }
+    while (todo.length && t >= todo[0].t1) { const b = todo.shift(); analyzeBeat(b.t0, b.t1, b.idx); }
   }
 
   function fireBeat(bt) {
-    if (prevBeatT) analyzeBeat(prevBeatT, bt);
+    if (prevBeatT) { if (S.lead > 0) todo.push({ t0: prevBeatT, t1: bt, idx: S.beat }); else analyzeBeat(prevBeatT, bt, S.beat); }
     prevBeatT = bt;
     S.beat++; S.lastBeatT = bt; S.nextBeatT = next;
+    if (ext && ext.on()) barOffset = wrap(S.beat - ext.index(bt), 4);
+    else if (track) pend.push({ t: bt, idx: S.beat });
     S.inBar = wrap(S.beat - barOffset, 4);
     if (S.inBar === 0) S.bar++;
     emit('beat', { inBar: S.inBar });
@@ -331,14 +411,14 @@ const Ears = (() => {
   }
 
   // ------------------------------------------------ analisi del battito appena concluso
-  function analyzeBeat(t0, t1) {
-    const rec = { idx: S.beat, t: t0, kick: 0, snare: 0, E: [0, 0, 0, 0, 0], fp: new Float32Array(16), chroma: curChroma };
+  function analyzeBeat(t0, t1, idx) {
+    const rec = { idx, t: t0, kick: 0, snare: 0, E: [0, 0, 0, 0, 0], fp: new Float32Array(16), chroma: curChroma };
     curChroma = new Float32Array(12);
-    let n = 0;
+    let n = 0, he = 0, hn = 0;
     for (let k = 1; k < Math.min(filled, 300); k++) {
       const i = ((w - k) % N + N) % N, ti = tR[i];
       if (ti < t0 - 0.05) break;
-      if (ti <= t0 + 0.07) { rec.kick = Math.max(rec.kick, lowN[i]); rec.snare = Math.max(rec.snare, snN[i]); }
+      if (ti <= t0 + 0.07) { rec.kick = Math.max(rec.kick, lowN[i]); rec.snare = Math.max(rec.snare, snN[i]); if (ti >= t0) { he += eR[1][i]; hn++; } }
       if (ti >= t0 && ti < t1) {
         for (let b = 0; b < 5; b++) rec.E[b] += eR[b][i];
         const q = Math.min(3, Math.floor((ti - t0) / (t1 - t0) * 4));
@@ -362,17 +442,21 @@ const Ears = (() => {
         while (k > lim && beats[k - 1].E[1] < 0.35 * S.refBass) k--;
         S.breakStart = beats[k].idx;
       }
-      if (S.breakBeats > 64) { S.refBass = mean(l4.map(r => r.E[1])) * 1.2; S.breakBeats = 0; S.breakdown = false; }   // 16 battute di "pausa": è il nuovo normale
+      if (S.breakBeats > 100) { S.refBass = mean(l4.map(r => r.E[1])) * 1.2; S.breakBeats = 0; S.breakdown = false; }   // 25 battute di "pausa": è il nuovo normale
     }
     // un build-up senza drop finisce quando i bassi sono tornati da 8 battiti (o, comunque, dopo 32 battute)
     if (S.building) {
       bassBack = mean(beats.slice(-4).map(r => r.E[1])) > 0.55 * S.refBass ? bassBack + 1 : 0;
       if (bassBack >= 8 || S.bar - lastBuildBar > 32) { S.building = false; emit('buildoff'); }
     }
+    // quanto pesa un colpo di cassa nelle parti piene: un drop deve arrivare almeno lì vicino, un colpo isolato nel break no
+    if (hn && !S.breakdown) F.hitE = F.hitE ? lerp(F.hitE, he / hn, 0.05) : he / hn;
+    // falso drop: i bassi sono spariti di nuovo subito dopo. Non deve impedire di cogliere quello vero
+    if (S.breakBeats === 4 && S.beat - lastDropBeat <= 24) lastDropBeat = -999;
     F.kickMax = Math.max(F.kickMax * 0.995, rec.kick);
     F.ff += ((rec.kick > 0.35 * F.kickMax ? 1 : 0) - F.ff) * 0.04;
     checkDrop(rec);
-    if (wrap(rec.idx, 4) === 0) estimateDownbeat();
+    if (!track && wrap(rec.idx, 4) === 0) estimateDownbeat();
     if (rec.inBar === 3 && beats.length >= 4) finishBar(beats.slice(-4));
   }
 
@@ -545,10 +629,10 @@ const Ears = (() => {
   function vtime() {
     if (!ctx) return performance.now() / 1000;
     const lat = S.mode === 'mic' || S.mode === 'screen' ? 0.05 : -((ctx.outputLatency || 0.02) - 0.01);
-    return ctx.currentTime + lat;
+    return ctx.currentTime + lat + S.lead;
   }
   function phase(t) { return S.locked ? clamp(1 - (next - t) / P, 0, 0.999) : 0; }
 
-  return { S, LOG, TUNE, on, hear, start, stop, setSens, wake, tick, vtime, phase, scores, debug: () => ({ auto, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
+  return { S, LOG, TUNE, on, hear, start, stop, setSens, wake, tapOne, sync: x => { ext = x; }, now: () => ctx ? ctx.currentTime : 0, tick, vtime, phase, scores, debug: () => ({ auto, net: !!track, mq, downAcc, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
 })();
 window.Ears = Ears;

@@ -22,6 +22,13 @@ Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partir
 
 Il volume del microfono si regola da solo. Se i microfoni sono più di uno, il menu **Microfono** compare dopo l'avvio e la scelta resta memorizzata; sotto lo schermo c'è scritto quale microfono è in uso e se sente qualcosa. Ci sono anche quattro brani demo sintetici: elettronica, rap boom bap, trap e ballata.
 
+## In un locale: mixer, MIDI e ritardo dello schermo
+
+- **Dal mixer**: collega un'uscita Rec o Booth a una scheda audio USB, premi **Avvia microfono** e scegli la scheda nel menu **Microfono**. Il brusio della sala non arriva più. Si ascoltano i primi due ingressi della scheda.
+- **Clock MIDI**: premi **Clock MIDI** e scegli l'ingresso. Tempo e battito arrivano dalla console o dal programma del DJ (24 impulsi per battito). L'"uno" arriva con Start o Song Position; se il programma non li manda, premi **1** sul primo battito della battuta. L'audio va collegato lo stesso: serve per sapere se c'è musica e per i drop. Il MIDI nel browser funziona su Chrome, Edge e Firefox per computer.
+- **Tasto 1**: se Otto accenta il battito sbagliato, premi **1** (o "Questo è l'uno") sul primo battito della battuta. Resta fino alla prossima canzone.
+- **Ritardo dello schermo**: TV e proiettori mostrano le immagini in ritardo. Alza **Ritardo schermo**, o usa le frecce ← →, finché Otto torna a tempo: le immagini partono in anticipo. Il valore resta memorizzato; per la cornice si imposta nell'indirizzo, per esempio `?cornice&ritardo=80`.
+
 ## Scuola di ballo
 
 `scuola.html` insegna a Otto i tuoi balli. Balli davanti alla webcam (con la musica dalle casse) o carichi un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
@@ -66,6 +73,8 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 | Spazio | balla |
 | N | nuovo personaggio |
 | V | cambia mondo |
+| 1 | questo è l'"uno" della battuta |
+| ← → | ritardo dello schermo, 10 ms alla volta |
 | D | dati dell'analisi audio |
 
 ## Struttura
@@ -73,6 +82,8 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 - `logo.svg`, `js/logo.js`: logo fermo e logo animato, che si vede solo all'apertura.
 - `js/ears.js`: analisi audio (AudioWorklet a bande, tempo, battito, battute, riff, build-up, drop, genere di riserva).
 - `js/mente.js`, `js/yamnet-worker.js`, `js/generi-pesi.js`: è musica? di che genere? (YAMNet, medie nel tempo, pesi allenati).
+- `js/neuro.js`, `js/neuro.bin`: rete neurale per battito e "uno" (BeatNet, Heydari, Cwitkowitz e Duan, ISMIR 2021, licenza CC BY 4.0; pesi del modello 1 ridotti a 8 bit).
+- `js/midi.js`: clock MIDI.
 - `js/stage.js`: modalità palco.
 - `js/hourglass.js`: orologio con parata e clessidra da un'ora.
 - `js/teatro.js`: il teatro, con Otto direttore, l'orchestra, il pubblico e le coppie del valzer.
@@ -90,11 +101,24 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 
 ## Limiti noti
 
-- È provato su 1000 brani veri da 30 s (GTZAN, 10 generi, annotati a mano) e su 202 estratti house, techno e trance da 2 minuti (GiantSteps, BPM annotato a mano), con il banco di prova in `tools/bench`. Non ancora su un microfono in un locale vero. Su brani mai visti in allenamento: BPM giusto al 63% su GTZAN e al 93% su house e techno; "uno" della battuta giusto al 38-44% su GTZAN (a caso sarebbe 25%).
-- Sull'"uno" nella house i numeri sono incerti: non esistono brani house con l'"uno" annotato a mano, il riferimento è automatico. Il modello oggi fa poco meglio del caso.
+- Misure di dicembre 2026 su brani mai usati per tarare, con il banco di prova in `tools/bench`. "Senza rete" è l'analisi di prima, sugli stessi brani:
+
+  | | Senza rete | Con la rete |
+  |---|---|---|
+  | GTZAN (500 brani da 30 s, 10 generi), BPM giusto | 62% | 66% |
+  | GTZAN, battiti giusti (F) | 54% | 69% |
+  | GTZAN, "uno" giusto (a caso 25%) | 42% | 51% |
+  | GTZAN, aggancio in media | 12,7 s | 6,6 s |
+  | House, techno, trance e dubstep (80 estratti GiantSteps da 2 minuti), BPM giusto | 91% | 88% |
+
+  Vanno meglio quasi tutti i generi. Peggiorano l'"uno" del reggae (dal 58% al 21%: la rete lo sente quasi sempre sul terzo battito) e, di poco, il BPM di house e techno. Non è ancora provato su un microfono in un locale vero.
+- L'"uno" nella house non è misurato: non esistono brani house con l'"uno" annotato a mano. Se è sbagliato si corregge con il tasto **1** o con il clock MIDI.
+- Tutto è contato in 4: i brani in 3/4 o 6/8 vengono ballati in 4. In GTZAN i brani con battute da 3 sono 49 su 993, tutti blues, classica, country, jazz e rock: nessuno in disco, hip hop, metal, pop e reggae.
+- Drop, provati su 80 estratti GiantSteps con `tools/bench/drop.js`. Non sono annotati a mano: il riferimento è il ritorno dei bassi pieni dopo almeno 8 s di pausa. Ne coglie 25 su 64 (prima 16), quasi sempre entro 0,1 s. Altri 75 annunci non corrispondono a un drop di riferimento: spesso sono ritorni dei bassi dopo pause più brevi.
 - Il demo sintetico "Rap 88" viene agganciato a 176, il doppio: sui brani hip hop veri invece il BPM è giusto nel 92% dei casi.
 - Torna all'orologio quando la musica finisce anche se la stanza non è muta: il brusio conta come silenzio se è almeno 16 dB sotto il livello della musica appena sentita (provato con rumore rosa a -20 dB dopo brani GTZAN). Un rumore più forte, a -17 dB o meno, tiene ancora sveglio Otto.
-- Con YAMNet, sulla pagina vera e 45 brani mai visti (microfono finto di Chromium): sveglio in 43 casi, di solito in 7-9 s, genere giusto in 28. Col solo ritmo erano 35 e 5. Pop e disco restano deboli (1 su 9 giusti); una voce a cappella non sveglia. I punti qui sotto sul risveglio descrivono il solo ritmo, che resta come riserva. Non ancora provato in una stanza vera né sul Raspberry Pi.
-- Voce e brusio svegliano Otto di rado: dall'orologio si esce solo quando il tempo è agganciato, e per agganciare serve un ritmo che si ripete per qualche secondo (cassa, o rullante e charleston). Provato con `tools/bench/brusio.js` su voci mai usate per tarare (FLEURS italiano, 56 prove da 90 s): nessun aggancio con parlato continuo e brusio di 4 e 8 voci, 4 prove su 14 con frasi staccate da pause di 3,5 s. Se una voce aggancia, Otto torna all'orologio alla prima pausa lunga o quando il ritmo non si ripete più da 30 s. Il prezzo: su 120 estratti GTZAN da 30 s aggancia il 74% (prima l'86%), a metà dei casi entro 11 s (prima 6); blues, rock, jazz e classica sono i più penalizzati. Non è ancora rimisurato con le annotazioni (battiti-F, BPM giusto). La soglia è `MUSICAL` in `js/ears.js`: più alta vuol dire meno voci e meno blues.
-- Musica con brusio sopra: provato su 100 brani GTZAN da 30 s con 8 voci mescolate (`tools/bench/festa.js`). Aggancia nel 75% dei casi senza brusio, 69% con la musica 12 dB sopra le voci, 58% a +6 dB, 39% alla pari, 18% con le voci 6 dB sopra. Quando aggancia, il BPM è quasi sempre quello che trova senza brusio. Con molte voci conviene mettere il microfono vicino alla cassa o prendere il segnale dal mixer.
-- Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È tarato solo sul demo elettronico.
+- Con YAMNet, sulla pagina vera e 45 brani mai visti (microfono finto di Chromium): sveglio in 43 casi, di solito in 7-9 s, genere giusto in 28. Col solo ritmo erano 35 e 5. Pop e disco restano deboli (1 su 9 giusti); una voce a cappella non sveglia. I punti qui sotto sul risveglio descrivono il solo ritmo, che resta come riserva. Misurato prima di aggiungere la rete per il battito: le due insieme sono provate solo su una cassa sintetica e su una voce, non su questi brani. Non ancora provato in una stanza vera né sul Raspberry Pi.
+- Voce e brusio svegliano Otto di rado: dall'orologio si esce solo quando il tempo è agganciato. Su 160 prove da 90 s con voci mai usate per tarare (LibriSpeech, `tools/bench/brusio.js`) aggancia 8 volte, per l'1,5% del tempo o meno. Se succede, Otto torna all'orologio alla prima pausa lunga o quando il ritmo non si ripete più da 30 s.
+- Musica con brusio sopra: provato su 100 brani GTZAN da 30 s con 8 voci mescolate (`tools/bench/festa.js`). Aggancia nel 90% dei casi senza brusio, 89% con la musica 12 dB sopra le voci, 83% a +6 dB, 70% alla pari, 55% con le voci 6 dB sopra. Con il brusio il BPM cambia rispetto a quello trovato senza in circa un caso su sei quando la musica è più forte delle voci, uno su quattro quando è più debole. In sala conviene il segnale dal mixer.
+- La rete neurale pesa 420 KB e occupa circa il 7% di un processore di fascia server a 48 kHz: su un telefono vecchio non è provata. Se non si carica entro 4 secondi si usa l'analisi senza rete.
+- Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È inaffidabile: sui brani veri 6 conti su 53 finiscono sul drop.
