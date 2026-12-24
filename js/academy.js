@@ -16,7 +16,8 @@ const who = slot => Object.assign({ slot, color: COLORS[slot] }, slot === 0 ? { 
 
 let state = 'casa';        // casa, attesa (camera accesa), conto, rec, prepara (si scrive il file), pronto (clip da vedere)
 let detector = null, mirror = false, facing = 'user', clip = null, recT0 = 0, count = null, handsT = 0, rearm = 0, starting = false;
-let fmt = innerHeight > innerWidth ? 'v' : 'o', style = store.get('scena', 'diviso'), dur = +store.get('durata', '15');
+// si parte dal formato delle storie: verticale, tu e Otto insieme
+let fmt = 'v', side = 1, style = store.get('scena2', 'insieme'), dur = +store.get('durata', '15');
 const people = Persone.create(MAX_PEOPLE);
 Ears.TUNE.voiceGate = false;
 const now = () => performance.now() / 1000;
@@ -82,13 +83,16 @@ function found(list, t) {
   // dopo una registrazione bisogna prima abbassare le mani
   if (!hands) { handsT = 0; rearm = 0; } else if (!rearm) { handsT = handsT || t; if (t - handsT >= HOLD) { handsT = 0; startCount(3); } }
   $('hold').style.transform = `scaleX(${handsT ? clamp((t - handsT) / HOLD) : 0})`;
-  $('hint').textContent = !vis.length ? 'Mettiti davanti, basta il busto' : handsT ? 'Tieni su le mani…' : 'Mani in alto per registrare';
+  // Otto sta dal lato libero; mentre si registra non si sposta
+  if (vis.length === 1) { const x = vis[0].b.x / aspect; if (x > 0.6) side = -1; else if (x < 0.4) side = 1; }
+  const narrow = vis.length > 1 && fmt === 'v' && aspect > 1 && style === 'insieme';
+  $('hint').textContent = !vis.length ? 'Mettiti davanti, basta il busto' : narrow && !handsT ? 'In gruppo: scegli ORIZZONTALE' : handsT ? 'Tieni su le mani…' : 'Mani in alto per registrare';
 }
 function draw(t) {
   const S = Ears.S, vis = people.visible(t);
   let dancers = vis.filter(k => k.pose).map(k => Object.assign(who(k.slot), { x: k.b.x, pose: Object.assign({}, k.pose, { conf: undefined, happy: true }) }));
   if (!dancers.length) dancers = [Object.assign(who(0), { x: 0, pose: { a: ['down', t % 1 < 0.5 ? 'wave' : 'up'], l: 'stand', happy: true } })];
-  Scena.draw(cg, fmt, { video, mirror, style, t, dancers, people: vis.map(k => Object.assign(who(k.slot), { L: k.L })), names: dancers.length > 1,
+  Scena.draw(cg, fmt, { video, mirror, style, side, t, dancers, people: vis.map(k => Object.assign(who(k.slot), { L: k.L })), names: dancers.length > 1,
     genre: S.genre, beat: S.locked ? S.beat : Math.floor(t), hit: S.locked ? Math.exp(-Math.max(0, Ears.vtime() - S.lastBeatT) * 5) : 0.2 });
 }
 
@@ -154,14 +158,14 @@ function closeClip() { clearTimeout(kioskTimer); if (state !== 'pronto') return;
 function download() { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); }
 
 // ---------------------------------------------------------------- pulsanti
-const LABEL = { diviso: 'METÀ E METÀ', gigante: 'OTTO GIGANTE' };
+const LABEL = { insieme: 'TU E OTTO INSIEME', diviso: 'METÀ E METÀ', gigante: 'OTTO GIGANTE' };
 function labels() { $('btnStyle').textContent = LABEL[style]; $('btnFmt').textContent = fmt === 'v' ? 'VERTICALE' : 'ORIZZONTALE'; $('btnDur').textContent = `${dur} SECONDI`; }
-if (!LABEL[style]) style = 'diviso'; if (![15, 30, 60].includes(dur)) dur = 15; labels();
+if (!LABEL[style]) style = 'insieme'; if (![15, 30, 60].includes(dur)) dur = 15; labels();
 const idle = fn => () => { if (state === 'attesa') { fn(); labels(); } };       // a registrazione in corso non si cambia niente
 $('btnGo').onclick = enter;
 $('btnExit').onclick = leave;
 $('btnRec').onclick = () => { if (state === 'attesa') startCount(Ripresa.PHONE ? 5 : 3); else if (state === 'conto') { cancelCount(); rearm = 1; go('attesa'); } else if (state === 'rec') stopRec(); };
-$('btnStyle').onclick = idle(() => { style = style === 'diviso' ? 'gigante' : 'diviso'; store.set('scena', style); });
+$('btnStyle').onclick = idle(() => { style = { insieme: 'diviso', diviso: 'gigante', gigante: 'insieme' }[style]; Scena.reset(); store.set('scena2', style); });
 $('btnFmt').onclick = idle(() => { fmt = fmt === 'v' ? 'o' : 'v'; });
 $('btnDur').onclick = idle(() => { dur = { 15: 30, 30: 60, 60: 15 }[dur]; store.set('durata', dur); });
 $('btnCast').onclick = idle(newCast);
