@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0f11">
+<title>Otto Academy — 8PM</title>
+<link rel="stylesheet" href="academy.css?v=32">
+<style>
+  html, body { height:100%; overflow:hidden; }
+  body > section { position:fixed; inset:0; display:none; }
+  [data-state=casa] #casa { display:flex; }
+  [data-state=attesa] #sala, [data-state=conto] #sala, [data-state=rec] #sala { display:flex; }
+  [data-state=pronto] #pronto { display:flex; }
+
+  /* ingresso */
+  #casa { flex-direction:column; align-items:center; justify-content:center; gap:clamp(20px, 5vh, 48px); padding:24px; overflow:auto; }
+  #logo { width:min(86vw, 620px); aspect-ratio:1428/713; }
+  #logo svg { display:block; width:100%; height:100%; overflow:visible; }
+  #casa p { text-align:center; max-width:34em; }
+  #casa .doors { display:flex; flex-direction:column; gap:14px; align-items:center; }
+  #btnGo { font-size:clamp(18px, 5vw, 24px); padding:20px 34px; }
+  #homeMsg:empty { display:none; }
+
+  /* il logo: l'omino cade in pista pezzo per pezzo, OTTO sale, ACADEMY si scrive da sola; poi lui dondola a tempo */
+  #logo .gambe { animation:cade .45s .1s cubic-bezier(.3,1.5,.5,1) both; }
+  #logo .busto { animation:cade .45s .28s cubic-bezier(.3,1.5,.5,1) both; }
+  #logo .testa { animation:cade .5s .46s cubic-bezier(.3,1.7,.5,1) both; }
+  #logo .cuore { animation:nasce .35s .8s cubic-bezier(.3,2,.5,1) both, batte 1s 2.4s infinite; }
+  #logo .omino { transform-origin:-60px 330px; animation:dondola 2s 2.4s ease-in-out infinite; }
+  #logo .otto { animation:sale .5s calc(.85s + var(--i) * .08s) cubic-bezier(.2,1.2,.4,1) both; }
+  #logo .aca { animation:scrive .01s calc(1.4s + var(--i) * .1s) both; }
+  #logo .cursore { animation:scrive .01s 2.1s both, lampeggia 1s 2.4s steps(1) infinite; }
+  @keyframes cade { from { transform:translateY(-900px); opacity:0; } 40% { opacity:1; } }
+  @keyframes nasce { from { transform:scale(0); } }
+  @keyframes batte { 0%, 40%, 100% { transform:scale(1); } 12% { transform:scale(1.28); } }
+  @keyframes dondola { 0%, 100% { transform:rotate(0); } 25% { transform:rotate(9deg) translateY(-14px); } 50% { transform:rotate(0); } 75% { transform:rotate(-7deg) translateY(-14px); } }
+  @keyframes sale { from { transform:translateY(120px); opacity:0; } }
+  @keyframes scrive { from { opacity:0; } }
+  @keyframes lampeggia { 50% { opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { #logo * { animation:none !important; } }
+
+  /* sala: la scena prende tutto lo schermo, i comandi stanno sotto */
+  #sala { flex-direction:column; }
+  #view { position:relative; flex:1; min-height:0; }
+  #scena { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  #count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:min(80vw, 70vh); font-weight:700; line-height:1; color:var(--red); -webkit-text-stroke:min(1.2vw, 10px) var(--bg); paint-order:stroke fill; pointer-events:none; }
+  #hint { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); width:max-content; max-width:92%; text-align:center; background:var(--bg); padding:.45em .8em; font-size:clamp(16px, 4.2vmin, 40px); font-weight:700; }
+  #holdBox { position:absolute; left:0; right:0; bottom:0; height:12px; }
+  #hold, #bar { height:100%; background:var(--red); transform:scaleX(0); transform-origin:left; }
+  #barBox { position:absolute; left:0; right:0; top:0; height:12px; background:#0008; display:none; }
+  #left { position:absolute; right:12px; bottom:12px; display:none; background:var(--red); color:#fff; font-weight:700; font-size:clamp(28px, 9vmin, 80px); line-height:1; padding:.15em .3em; }
+  [data-state=rec] #barBox, [data-state=rec] #left { display:block; }
+  body:not([data-state=attesa]) :is(#hint, #holdBox) { display:none; }
+  #msg { position:absolute; left:50%; top:20px; transform:translateX(-50%); width:max-content; max-width:92%; background:var(--bg); padding:8px 12px; font-size:15px; }
+  #msg:empty { display:none; }
+  #dock { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .opts { display:flex; gap:8px; flex-wrap:wrap; flex:1; }
+  .opts:last-child { justify-content:flex-end; }
+  .opts button { font-size:12px; padding:12px 10px; }
+  #btnRec { flex:none; width:68px; height:68px; padding:0; border-radius:50%; clip-path:none; background:none; border:4px solid var(--fg); display:grid; place-items:center; }
+  #btnRec::before { content:''; width:46px; height:46px; border-radius:50%; background:var(--red); transition:.15s; }
+  :is([data-state=rec], [data-state=conto]) #btnRec::before { width:26px; height:26px; border-radius:3px; }
+  :is([data-state=rec], [data-state=conto]) .opts { visibility:hidden; }
+  @media (max-width:560px) { .opts { flex-direction:column; } .opts button { width:100%; } }
+  @media (max-height:480px) {
+    #sala { flex-direction:row; }
+    #dock { flex-direction:column; width:132px; } .opts { flex-direction:column; flex-wrap:nowrap; justify-content:center; } .opts button { padding:8px; width:100%; font-size:11px; }
+  }
+
+  /* la clip */
+  #pronto { flex-direction:column; align-items:center; gap:14px; padding:14px 14px max(14px, env(safe-area-inset-bottom)); }
+  #clipVideo { flex:1; min-height:0; max-width:100%; }
+  #pronto .row { justify-content:center; }
+  #clipMsg:empty { display:none; }
+</style>
+</head>
+<body data-state="casa">
+<section id="casa">
+  <h1 id="logo" aria-label="Otto Academy"></h1>
+  <p>Balla davanti alla camera, in un massimo di quattro. Otto e i suoi amici ballano come voi, e il video è vostro.</p>
+  <div class="doors">
+    <button id="btnGo">BALLA CON OTTO</button>
+    <a class="btn ghost" href="scuola.html">ALLENA OTTO</a>
+    <a href="index.html">← torna a 8PM</a>
+  </div>
+  <p id="homeMsg" role="status"></p>
+  <p class="hint">Metti la musica dalle casse: finisce nel video. Le immagini restano sul tuo dispositivo.</p>
+</section>
+
+<section id="sala">
+  <div id="view">
+    <video id="video" playsinline muted></video><canvas id="scena" width="720" height="1280"></canvas>
+    <div id="hint"></div><div id="holdBox"><div id="hold"></div></div>
+    <div id="barBox"><div id="bar"></div></div><div id="left"></div>
+    <div id="count"></div><div id="msg" role="status"></div>
+  </div>
+  <div id="dock">
+    <div class="opts"><button class="ghost" id="btnStyle"></button><button class="ghost" id="btnFmt"></button><button class="ghost" id="btnDur"></button></div>
+    <button id="btnRec" aria-label="Registra o ferma"></button>
+    <div class="opts"><button class="ghost" id="btnCast">CAMBIA AMICI</button><button class="ghost" id="btnFlip" hidden>GIRA CAMERA</button><button class="ghost" id="btnExit">ESCI</button></div>
+  </div>
+</section>
+
+<section id="pronto">
+  <video id="clipVideo" controls loop playsinline></video>
+  <p id="clipMsg" class="hint"></p>
+  <div class="row"><button id="btnShare" hidden>CONDIVIDI</button><button id="btnSave">SCARICA MP4</button><button class="ghost" id="btnAgain">RIFALLO</button></div>
+</section>
+
+<script src="js/util.js?v=32"></script>
+<script src="js/demo.js?v=32"></script>
+<script src="js/ears.js?v=32"></script>
+<script src="js/character.js?v=32"></script>
+<script src="js/dances.js?v=32"></script>
+<script src="js/cast.js?v=32"></script>
+<script src="js/pose2otto.js?v=32"></script>
+<script src="js/persone.js?v=32"></script>
+<script src="js/scena.js?v=32"></script>
+<script type="module" src="js/academy.js?v=32"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+/* aspetto comune alle due sale della Otto Academy: nero, grigio chiaro, un rosso; angoli tagliati come le lettere del logo */
+:root { --bg:#0e0f11; --fg:#e3e3e5; --red:#f14345; --dim:#9a9ba1; --panel:#17181b; --line:#2c2e33; --cut:9px; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font-family:ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace; }
+h1, p { margin:0; } p { font-size:15px; line-height:1.5; }
+a { color:var(--fg); font-size:14px; text-underline-offset:4px; }
+.hint { font-size:13px; color:var(--dim); }
+.row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+button, .btn { font:inherit; font-size:15px; font-weight:700; letter-spacing:.04em; padding:13px 18px; border:0; cursor:pointer; background:var(--red); color:#0e0f11; text-decoration:none; -webkit-tap-highlight-color:transparent;
+  clip-path:polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
+button.ghost, .btn.ghost { background:var(--line); color:var(--fg); }
+button:hover, .btn:hover { filter:brightness(1.12); }
+button:disabled { opacity:.4; cursor:default; }
+:focus-visible { outline:3px solid var(--fg); outline-offset:-3px; }
+[hidden] { display:none !important; }
+/* il video vero sta dietro al canvas: deve restare nella pagina, o Safari lo ferma */
+#video { position:absolute; left:0; top:0; width:2px; height:2px; opacity:0; pointer-events:none; }

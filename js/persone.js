@@ -10,10 +10,11 @@ const Persone = (() => {
   const REACH = 1.6;      // quanto può spostarsi tra due fotogrammi, in lunghezze del busto
 
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-  // centro del corpo e grandezza (busto o spalle: di profilo le spalle si accorciano, chinati il busto)
+  // posizione e grandezza si leggono dalle spalle, che si vedono anche da vicino; il busto conta solo se i fianchi si vedono
+  // (di profilo le spalle si accorciano)
   function body(L) {
-    const sh = mid(L[11], L[12]), hip = mid(L[23], L[24]), c = mid(sh, hip);
-    return { x: c.x, y: c.y, size: Math.max(0.02, Math.hypot(sh.x - hip.x, sh.y - hip.y), Math.hypot(L[11].x - L[12].x, L[11].y - L[12].y)) };
+    const sh = mid(L[11], L[12]), hip = mid(L[23], L[24]), hips = L[23].v > 0.4 && L[24].v > 0.4;
+    return { x: sh.x, y: sh.y, size: Math.max(0.02, hips ? Math.hypot(sh.x - hip.x, sh.y - hip.y) : 0, 1.3 * Math.hypot(L[11].x - L[12].x, L[11].y - L[12].y)) };
   }
   // dai punti di MediaPipe (0..1 su entrambi gli assi) a unità uguali in x e y (altezza = 1), nel verso in cui si vede il video
   function normalize(L, aspect, mirror) { return L.map(p => ({ x: (mirror ? 1 - p.x : p.x) * aspect, y: p.y, v: p.visibility === undefined ? 1 : p.visibility })); }
@@ -42,9 +43,13 @@ const Persone = (() => {
           const q = k.L[i], a = clamp(0.35 + 0.2 * Math.hypot(p.x - q.x, p.y - q.y) / k.b.size / dt, 0.35, 1);
           return { x: lerp(q.x, p.x, a), y: lerp(q.y, p.y, a), v: p.v };
         });
-        k.b = body(k.L); k.seen = t; k.hits++;
+        // energia: quanto si muovono spalle e mani, in busti al secondo. Serve a far ballare le gambe che non si vedono.
+        const b = body(k.L), hand = i => d.L[i].v > 0.4 ? Math.hypot(k.L[i].x - k.was[i].x, k.L[i].y - k.was[i].y) : 0;
+        const e = (Math.hypot(b.x - k.b.x, b.y - k.b.y) * 2 + Math.max(hand(15), hand(16))) / b.size / dt;
+        k.energy += (Math.min(e, 6) - k.energy) * (1 - Math.exp(-dt * 3)); k.was = k.L;
+        k.b = b; k.seen = t; k.hits++;
       }
-      for (const d of dets) if (!usedD.has(d)) tracks.push({ slot: -1, L: d.L, b: d.b, seen: t, hits: 1, hist: [] });
+      for (const d of dets) if (!usedD.has(d)) tracks.push({ slot: -1, L: d.L, b: d.b, seen: t, hits: 1, hist: [], was: d.L, energy: 0 });
 
       for (const k of [...tracks]) {
         if (k.slot >= 0 || k.hits < CONFIRM) continue;

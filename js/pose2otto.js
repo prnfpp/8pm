@@ -36,7 +36,8 @@ const PoseMap = (() => {
   const KEEP = 0.12;            // una posa nuova deve somigliare di più di così a quella di prima: evita lo sfarfallio
 
   function arm(sh, el, wr, outSign, prev) {
-    if (!seen(wr) && !seen(el)) return { name: 'down', dist: 1 };
+    if (!seen(el)) return { name: 'down', dist: 1 };
+    if (!seen(wr)) wr = { x: 2 * el.x - sh.x, y: 2 * el.y - sh.y };      // mano fuori dal bordo: si allunga il braccio
     const len = Math.max(1e-3, Math.hypot(el.x - sh.x, el.y - sh.y) + Math.hypot(wr.x - el.x, wr.y - el.y));
     const v = p => [outSign * (p.x - sh.x) / len, -(p.y - sh.y) / len];
     const e = v(el), h = v(wr);
@@ -51,19 +52,22 @@ const PoseMap = (() => {
   // calib: misure "da fermo", stimate sulla registrazione (mediana): altezza dei fianchi, lunghezza delle gambe, centro
   function calibrate(frames) {
     const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] || 0; };
-    const hipY = [], leg = [], cx = [], torso = [];
+    const hipY = [], leg = [], cx = [], torso = [], shX = [], shY = [], shW = [];
     for (const L of frames) {
       const hip = mid(L[LM.lHip], L[LM.rHip]), sh = mid(L[LM.lSh], L[LM.rSh]), ank = mid(L[LM.lAnk], L[LM.rAnk]);
       hipY.push(hip.y); leg.push(Math.max(1e-3, ank.y - hip.y)); cx.push(hip.x); torso.push(Math.max(1e-3, hip.y - sh.y));
+      shX.push(sh.x); shY.push(sh.y); shW.push(Math.max(1e-3, Math.hypot(L[LM.lSh].x - L[LM.rSh].x, L[LM.lSh].y - L[LM.rSh].y)));
     }
-    return { hipY: med(hipY), leg: med(leg), cx: med(cx), torso: med(torso) };
+    return { hipY: med(hipY), leg: med(leg), cx: med(cx), torso: med(torso), shX: med(shX), shY: med(shY), shW: med(shW) };
   }
 
   // prev: la posa precedente, dal vivo; per le battute registrate non serve
-  function toOtto(L, calib, prev) {
+  // groove = { half, energy }: a che mezzo battito siamo e quanto ci si muove; se i piedi non si vedono, le gambe vanno a tempo
+  function toOtto(L, calib, prev, groove) {
     if (!T) T = templates();
     const lSh = L[LM.lSh], rSh = L[LM.rSh], lHip = L[LM.lHip], rHip = L[LM.rHip];
-    const torso = calib.torso || Math.max(1e-3, mid(lHip, rHip).y - mid(lSh, rSh).y);
+    const feet = seen(L[LM.lAnk]) && seen(L[LM.rAnk]) && seen(lHip) && seen(rHip);
+    const torso = (!feet && calib.shW * 1.3) || calib.torso || Math.max(1e-3, mid(lHip, rHip).y - mid(lSh, rSh).y);
     // braccio "davanti" di Otto = quello a destra sullo schermo, "dietro" = quello a sinistra
     const left = lSh.x < rSh.x ? 'l' : 'r', right = left === 'l' ? 'r' : 'l';
     const P = s => ({ sh: L[LM[s + 'Sh']], el: L[LM[s + 'El']], wr: L[LM[s + 'Wr']] });
@@ -73,15 +77,15 @@ const PoseMap = (() => {
     // gambe
     const hip = mid(lHip, rHip), lA = L[LM.lAnk], rA = L[LM.rAnk], leg = calib.leg || 0.4;
     const hipW = Math.max(1e-3, Math.abs(lHip.x - rHip.x));
-    const feet = seen(lA) && seen(rA);
-    const drop = !feet ? 0 : (hip.y - calib.hipY) / leg;          // >0: fianchi più bassi del solito
+    // a mezzo busto su e giù si leggono dalle spalle
+    const drop = feet ? (hip.y - calib.hipY) / leg : (mid(lSh, rSh).y - calib.shY) / torso * 0.6;          // >0: fianchi più bassi del solito
     const lift = Math.abs(lA.y - rA.y) / leg;          // un piede alzato
     const width = Math.abs(lA.x - rA.x) / hipW;
     const crossed = (lA.x - rA.x) * (lHip.x - rHip.x) < 0;
     let l = 'stand';
-    if (!feet) l = 'stand';
-    else if (drop > 0.22) l = 'crouch';
-    else if (drop < -0.12 && lift < 0.12) l = 'tuck';
+    if (drop > 0.22) l = 'crouch';
+    else if (drop < -0.12 && (!feet || lift < 0.12)) l = 'tuck';
+    else if (!feet) l = !groove || groove.energy < 0.5 ? 'stand' : (groove.energy < 2 ? ['stand', 'wide'] : ['stand', 'kick', 'stand', 'wide'])[groove.half % (groove.energy < 2 ? 2 : 4)];
     else if (lift > 0.15) l = 'kick';
     else if (crossed) l = 'cross';
     else if (width > 1.9) l = 'wide';
@@ -95,7 +99,7 @@ const PoseMap = (() => {
     const nose = L[LM.nose], neck = (mid(lSh, rSh).y - nose.y) / torso;
     if (Math.abs(roll) > 0.3) pose.h = 'tilt'; else if (neck < 0.25) pose.h = 'down'; else if (neck > 0.6) pose.h = 'up';
     // spostamento laterale, in pixel di Otto (±5)
-    const sx = Math.round(clamp((hip.x - calib.cx) / torso * TORSO_PX, -5, 5));
+    const sx = Math.round(clamp((feet ? hip.x - calib.cx : mid(lSh, rSh).x - calib.shX) / torso * TORSO_PX, -5, 5));
     if (sx) pose.sx = sx;
     pose.conf = +(1 / (1 + back.dist + front.dist)).toFixed(2);
     return pose;

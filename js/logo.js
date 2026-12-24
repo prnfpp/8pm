@@ -50,8 +50,8 @@
     for(const q of L.p){q.forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));g.closePath()}g.fill('evenodd');g.restore()});
   }
   const end = () => { cv.style.opacity = 0; cv.style.pointerEvents = 'none'; removeEventListener('keydown', end); setTimeout(() => cv.remove(), 400); };
-  // niente intro per chi torna dalla scuola di ballo o ha chiesto meno animazioni
-  if (/scuola\.html/.test(document.referrer) || matchMedia('(prefers-reduced-motion: reduce)').matches) cv.remove();
+  // niente intro per chi torna dalla Otto Academy o ha chiesto meno animazioni
+  if (/(scuola|academy)\.html/.test(document.referrer) || matchMedia('(prefers-reduced-motion: reduce)').matches) cv.remove();
   else {
     const g = cv.getContext('2d'); let t0 = 0;
     const size = () => { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; };

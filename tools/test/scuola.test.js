@@ -73,3 +73,25 @@ test('se Otto se ne va il posto passa a chi resta, ma non mentre si registra', (
     assert.strictEqual(v[0].slot, lock ? 1 : 0);
   }
 });
+// solo il busto nell'inquadratura: fianchi, ginocchia e caviglie sono tirati a indovinare
+const bust = (dy = 0, o) => person(0.8, Object.assign({ feet: 0.1 }, o)).map((p, i) => ({ x: p.x, y: p.y + dy, v: i > 22 ? 0.1 : p.v }));
+test('solo il busto: le braccia si leggono, le gambe vanno a tempo se ci si muove', () => {
+  const L = bust(0, { left: OUT }), c = PoseMap.calibrate([L]), legs = e => [0, 1, 2, 3].map(half => PoseMap.toOtto(L, c, null, { half, energy: e }).l);
+  assert.deepStrictEqual([...PoseMap.toOtto(L, c).a], ['out', 'down']);
+  assert.deepStrictEqual(legs(0), ['stand', 'stand', 'stand', 'stand']);
+  assert.deepStrictEqual(legs(1), ['stand', 'wide', 'stand', 'wide']);
+});
+test('solo il busto: abbassarsi e saltare si leggono dalle spalle', () => {
+  const c = PoseMap.calibrate([bust()]);
+  assert.strictEqual(PoseMap.toOtto(bust(0.09), c).l, 'crouch');
+  assert.strictEqual(PoseMap.toOtto(bust(-0.06), c).l, 'tuck');
+});
+test('mano fuori dal bordo: conta il gomito', () => {
+  const L = bust(0, { right: UP }); L[15].v = 0.1;
+  assert.ok(['up', 'reach'].includes(toOtto(L).a[1]));
+});
+test('energia: chi si muove ne ha, chi è fermo no', () => {
+  const P = Persone.create(4);
+  assert.ok(run(P, 0, 20, () => [person(0.5)])[0].energy < 0.1);
+  assert.ok(run(P, 1, 20, i => [person(0.5, { right: i % 8 < 4 ? UP : DOWN })])[0].energy > 0.5);
+});
