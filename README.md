@@ -22,20 +22,21 @@ Poi apri http://localhost:8765 in Chrome, premi **Avvia microfono** e fai partir
 
 Il volume del microfono si regola da solo. Se i microfoni sono più di uno, il menu **Microfono** compare dopo l'avvio e la scelta resta memorizzata; sotto lo schermo c'è scritto quale microfono è in uso e se sente qualcosa. Ci sono anche quattro brani demo sintetici: elettronica, rap boom bap, trap e ballata.
 
-## Scuola di ballo
+## Otto Academy
 
-`scuola.html` mette te da una parte e Otto dall'altra, dalla webcam (con la musica dalle casse) o da un video caricato. Riconosce fino a quattro persone: la prima è Otto, le altre sono i suoi amici, e ognuna tiene il suo personaggio anche se esce e rientra. L'inquadratura segue chi balla.
+Due sale, dallo stesso ingresso (`academy.html`).
 
-- **Otto balla come me:** ogni personaggio copia la sua persona dal vivo.
-- **Io ballo come Otto:** Otto mostra un passo alla volta, per due battute, e tu lo copi.
+**Balla con Otto** (`academy.html`) è per divertirsi e condividere. Riconosce fino a quattro persone: la prima è Otto, le altre sono i suoi amici, e ognuna ritrova il suo personaggio se rientra entro 5 secondi.
 
-**Registra** crea una clip con le due parti e la musica, verticale (720x1280) o orizzontale (1280x720), al massimo 90 secondi, da scaricare o condividere. Esce in MP4 dove il browser sa scriverlo (`js/clip.js`), altrimenti in WebM. Le immagini non lasciano il dispositivo.
+- **Basta il busto:** se le gambe non si vedono, quelle di Otto vanno a tempo da sole quando ti muovi; abbassarsi e saltare si leggono dalle spalle.
+- **Inquadratura ferma e larga:** nessuno zoom, e la vista più ampia che la camera concede (ultragrandangolo dove il browser lo permette).
+- **Senza toccare lo schermo:** mani in alto per poco più di un secondo e parte il conto alla rovescia; la registrazione si ferma da sola dopo 15, 30 o 60 secondi.
+- **Il video:** verticale (720x1280) o orizzontale (1280x720), metà e metà oppure con Otto gigante, con la musica del microfono. Esce in MP4 dove il browser sa scriverlo (`js/clip.js`), altrimenti in WebM. Le immagini non lasciano il dispositivo.
+- **Installazione:** con `academy.html?installazione` va a schermo intero e dopo ogni video torna da sola alla sala.
 
-In "Otto balla come me" la stessa registrazione insegna i passi di chi fa Otto. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
+**Allena Otto** (`scuola.html`) insegna i passi a Otto e a 8PM, una persona alla volta, dalla webcam o da un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
 
-Chi balla deve occupare almeno metà dell'altezza del video: da più lontano MediaPipe spesso non lo vede.
-
-I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e mettilo nella cartella del sito al posto di quello vuoto. La scuola ha bisogno di internet per scaricare MediaPipe e Mediabunny (che scrive l'MP4); 8PM solo la prima volta (vedi sotto).
+I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e mettilo nella cartella del sito al posto di quello vuoto. L'Academy ha bisogno di internet per scaricare MediaPipe e Mediabunny (che scrive l'MP4); 8PM solo la prima volta (vedi sotto).
 
 ## YAMNet e la rete
 
@@ -93,8 +94,9 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 - `js/character.js`, `js/dances.js`: personaggio e mosse di ballo.
 - `js/cast.js`: amici di Otto (personaggi secondari) e pubblico del palco.
 - `js/demo.js`: brani demo sintetici.
-- `scuola.html`, `js/scuola.js`, `js/pose2otto.js`: scuola di ballo e traduzione dei punti del corpo nelle pose di Otto.
-- `js/persone.js`, `js/scena.js`, `js/clip.js`: chi è chi tra più persone, la scena doppia tu/Otto, la clip video da scaricare.
+- `academy.html`, `js/academy.js`: sala da ballo. `scuola.html`, `js/scuola.js`: sala allenamento. `academy.css`, `academy.svg`: aspetto e logo comuni.
+- `js/ripresa.js`, `js/persone.js`, `js/pose2otto.js`: camera e riconoscimento, chi è chi tra più persone, dal corpo alle pose di Otto.
+- `js/scena.js`, `js/clip.js`: la scena tu/Otto e il video da scaricare.
 - `tools/bench/`: banco di prova dell'analisi su brani veri annotati a mano.
 - `tools/test/`: test della regia automatica e del filtro contro le voci (`node --test tools/test/*.test.js`).
 

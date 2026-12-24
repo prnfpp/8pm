@@ -9,24 +9,19 @@ const Scena = (() => {
   const mk = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d')]; };
   const [blur, bg] = mk(), [low, lg] = mk(), [room, rg] = mk();
   blur.width = blur.height = 24;
-  const logo = new Image(); logo.src = 'logo.svg';
-  let cam = null, xs = {}, lastT = 0;
+  const logo = new Image(); logo.src = 'academy.svg';
+  let xs = {}, lastT = 0;
 
-  function panels(fmt) {
-    const [W, H] = SIZES[fmt];
-    return fmt === 'v' ? { you: [0, 0, W, 752], otto: [0, 760, W, H - 760] } : { you: [0, 0, 636, H], otto: [644, 0, W - 644, H] };
-  }
-
-  // inquadratura: segue le persone e ci zooma sopra, senza mai tagliarle. Unità: altezza del video = 1.
-  function frameFor(people, aspect, pa) {
-    const whole = Math.max(1, aspect / pa);
-    if (!people.length) return { x: aspect / 2, y: 0.5, h: whole };
-    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
-    for (const p of people) for (const q of p.L) if (q.v > 0.4) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
-    if (x1 < x0) return { x: aspect / 2, y: 0.5, h: whole };
-    const h = clamp(Math.max((y1 - y0) * 1.3, (x1 - x0) * 1.35 / pa), 0.5, whole), w = h * pa;
-    // in alto un po' più di spazio che in basso: le braccia si alzano
-    return { h, x: w >= aspect ? aspect / 2 : clamp((x0 + x1) / 2, w / 2, aspect - w / 2), y: h >= 1 ? 0.5 : clamp((y0 + y1) / 2 - h * 0.04, h / 2, 1 - h / 2) };
+  // disposizioni: "diviso" metà e metà; "gigante" Otto a tutto schermo, che si vede anche da lontano, e tu in un riquadro.
+  // Il riquadro della camera prende la forma del video, così mostra tutto quello che la camera vede.
+  function panels(fmt, style, aspect) {
+    const [W, H] = SIZES[fmt], v = fmt === 'v';
+    if (style === 'gigante') {
+      const w = v ? (aspect < 1 ? 270 : 400) : (aspect < 1 ? 230 : 400);
+      return { otto: [0, 0, W, H], you: [22, 22, w, Math.round(w / aspect)], inset: true };
+    }
+    if (v) { const h = Math.round(clamp(W / aspect, 500, 680)); return { you: [0, 0, W, h], otto: [0, h + 6, W, H - h - 6] }; }
+    const w = Math.round(clamp(H * aspect, 480, 740)); return { you: [0, 0, w, H], otto: [w + 6, 0, W - w - 6, H] };
   }
 
   function tag(g, text, x, y, col, size) {
@@ -36,18 +31,17 @@ const Scena = (() => {
     g.fillStyle = col; g.fillText(text, x, y + 1);
   }
 
-  function drawYou(g, [px, py, pw, ph], o, dt) {
+  // inquadratura ferma: niente zoom. Si riempie il riquadro solo se costa meno del 15% dell'immagine.
+  function drawYou(g, [px, py, pw, ph], o) {
     const v = o.video, vw = v && v.videoWidth, vh = v && v.videoHeight;
-    g.fillStyle = '#0d0b1a'; g.fillRect(px, py, pw, ph);
+    g.fillStyle = '#17181b'; g.fillRect(px, py, pw, ph);
     if (!vw || v.readyState < 2) return;
-    const aspect = vw / vh, want = frameFor(o.people, aspect, pw / ph);
-    if (!cam || cam.aspect !== aspect || cam.pa !== pw / ph) cam = Object.assign({ aspect, pa: pw / ph }, want);
-    const k = 1 - Math.exp(-dt * 2.5); for (const q of ['x', 'y', 'h']) cam[q] += (want[q] - cam[q]) * k;
-    const s = ph / cam.h, X = x => px + pw / 2 + (x - cam.x) * s, Y = y => py + ph / 2 + (y - cam.y) * s;
+    const aspect = vw / vh, fit = Math.min(pw / aspect, ph), cover = Math.max(pw / aspect, ph), s = Math.min(cover, fit * 1.18);
+    const x0 = px + (pw - aspect * s) / 2, y0 = py + (ph - s) / 2, X = x => x0 + x * s, Y = y => y0 + y * s;
     g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip();
     if (X(0) > px + 1 || Y(0) > py + 1) {        // il video non riempie il riquadro: dietro va una sua copia sfocata
       bg.drawImage(v, 0, 0, 24, 24); g.imageSmoothingEnabled = true; g.drawImage(blur, px - 20, py - 20, pw + 40, ph + 40);
-      g.fillStyle = 'rgba(13,11,26,0.55)'; g.fillRect(px, py, pw, ph);
+      g.fillStyle = 'rgba(14,15,17,0.55)'; g.fillRect(px, py, pw, ph);
     }
     g.save(); g.imageSmoothingEnabled = true;
     if (o.mirror) { g.translate(X(0) + X(aspect), 0); g.scale(-1, 1); }
@@ -58,7 +52,7 @@ const Scena = (() => {
         g.strokeStyle = p.color; g.lineWidth = 4;
         for (const [a, b] of BONES) if (p.L[a].v > 0.4 && p.L[b].v > 0.4) { g.beginPath(); g.moveTo(X(p.L[a].x), Y(p.L[a].y)); g.lineTo(X(p.L[b].x), Y(p.L[b].y)); g.stroke(); }
       }
-      if (!o.names) continue;
+      if (!o.names || o.people.length < 2) continue;
       const nose = p.L[0], top = nose.y - Persone.body(p.L).size * 0.6;
       tag(g, p.name.toUpperCase(), clamp(X(nose.x), px + 70, px + pw - 70), Math.max(py + 24, Y(top)), p.color, 20);
     }
@@ -110,11 +104,14 @@ const Scena = (() => {
   }
 
   function draw(g, fmt, o) {
-    const [W, H] = SIZES[fmt], P = panels(fmt), dt = clamp(o.t - lastT, 0, 0.2); lastT = o.t;
+    const [W, H] = SIZES[fmt], v = o.video, P = panels(fmt, o.style, v && v.videoWidth ? v.videoWidth / v.videoHeight : fmt === 'v' ? 0.75 : 16 / 9);
+    const dt = clamp(o.t - lastT, 0, 0.2); lastT = o.t;
     if (g.canvas.width !== W || g.canvas.height !== H) { g.canvas.width = W; g.canvas.height = H; }
-    g.fillStyle = '#ffcc3d'; g.fillRect(0, 0, W, H);
-    drawYou(g, P.you, o, dt); drawOtto(g, P.otto, o, dt);
-    if (logo.complete && logo.naturalWidth) { const w = 120, hh = w * logo.naturalHeight / logo.naturalWidth; g.imageSmoothingEnabled = true; g.drawImage(logo, W - w - 18, P.otto[1] + 18, w, hh); }
+    g.fillStyle = '#0e0f11'; g.fillRect(0, 0, W, H);
+    drawOtto(g, P.otto, o, dt);
+    if (P.inset) { const [x, y, w, h] = P.you; g.fillStyle = '#e3e3e5'; g.fillRect(x - 4, y - 4, w + 8, h + 8); }
+    if (!P.inset || v) drawYou(g, P.you, o);
+    if (logo.complete && logo.naturalWidth) { const w = 170, hh = w * logo.naturalHeight / logo.naturalWidth; g.imageSmoothingEnabled = true; g.drawImage(logo, W - w - 18, P.otto[1] + 18, w, hh); }
   }
-  return { SIZES, draw, frameFor, reset() { cam = null; xs = {}; } };
+  return { SIZES, draw, panels, reset() { xs = {}; } };
 })();

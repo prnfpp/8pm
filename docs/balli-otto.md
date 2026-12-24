@@ -142,7 +142,7 @@ Le pose nuove, in ordine di quanti generi sbloccano:
 
 ## Come lo impara Otto: la scuola di ballo
 
-È in `scuola.html`. Funziona così:
+È la sala "Allena Otto" della Otto Academy, in `scuola.html`. Funziona così:
 
 1. **Scuola di ballo**: registri o carichi un video, lo strumento trova i punti del corpo e li aggancia ai battiti.
 2. **Ogni mezzo battito**: la posa del corpo viene tradotta nella posa di Otto più vicina tra quelle disegnate.
