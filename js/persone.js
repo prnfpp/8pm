@@ -1,0 +1,68 @@
+'use strict';
+// ---------------------------------------------------------------- chi c'è davanti alla camera
+// MediaPipe restituisce le persone in ordine sparso, a ogni fotogramma. Qui ognuna viene riconosciuta da un
+// fotogramma all'altro, così il personaggio resta lo stesso: posto 0 = Otto, gli altri posti = i suoi amici.
+// Con più persone MediaPipe non attenua il tremolio dei punti: lo si fa qui.
+const Persone = (() => {
+  const CONFIRM = 3;      // fotogrammi prima di credere a una persona nuova
+  const VISIBLE = 0.6;    // secondi senza vederla prima di toglierla dalla scena
+  const FORGET = 5;       // secondi prima di liberare il suo posto
+  const REACH = 1.6;      // quanto può spostarsi tra due fotogrammi, in lunghezze del busto
+
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  // centro del corpo e grandezza (busto o spalle: di profilo le spalle si accorciano, chinati il busto)
+  function body(L) {
+    const sh = mid(L[11], L[12]), hip = mid(L[23], L[24]), c = mid(sh, hip);
+    return { x: c.x, y: c.y, size: Math.max(0.02, Math.hypot(sh.x - hip.x, sh.y - hip.y), Math.hypot(L[11].x - L[12].x, L[11].y - L[12].y)) };
+  }
+  // dai punti di MediaPipe (0..1 su entrambi gli assi) a unità uguali in x e y (altezza = 1), nel verso in cui si vede il video
+  function normalize(L, aspect, mirror) { return L.map(p => ({ x: (mirror ? 1 - p.x : p.x) * aspect, y: p.y, v: p.visibility === undefined ? 1 : p.visibility })); }
+
+  function create(max = 4) {
+    let tracks = [];
+    const slotted = () => tracks.filter(k => k.slot >= 0);
+    function update(list, t, locked = false) {
+      // la stessa persona trovata due volte conta una volta
+      const dets = [];
+      for (const L of list) { const b = body(L); if (!dets.some(d => Math.hypot(d.b.x - b.x, d.b.y - b.y) < 0.35 * Math.min(d.b.size, b.size))) dets.push({ L, b }); }
+
+      const pairs = [];
+      for (const k of tracks) for (const d of dets) {
+        const size = (k.b.size + d.b.size) / 2, dist = Math.hypot(k.b.x - d.b.x, k.b.y - d.b.y) / size;
+        if (dist < REACH + Math.min(1, t - k.seen)) pairs.push({ k, d, cost: dist + Math.abs(Math.log(k.b.size / d.b.size)) + (k.slot < 0 ? 0.5 : 0) });
+      }
+      pairs.sort((a, b) => a.cost - b.cost);
+      const usedK = new Set(), usedD = new Set();
+      for (const { k, d } of pairs) {
+        if (usedK.has(k) || usedD.has(d)) continue;
+        usedK.add(k); usedD.add(d);
+        const dt = Math.max(0.01, t - k.seen);
+        // chi è fermo non trema, chi si muove in fretta non resta indietro
+        k.L = dt > 0.4 ? d.L : d.L.map((p, i) => {
+          const q = k.L[i], a = clamp(0.35 + 0.2 * Math.hypot(p.x - q.x, p.y - q.y) / k.b.size / dt, 0.35, 1);
+          return { x: lerp(q.x, p.x, a), y: lerp(q.y, p.y, a), v: p.v };
+        });
+        k.b = body(k.L); k.seen = t; k.hits++;
+      }
+      for (const d of dets) if (!usedD.has(d)) tracks.push({ slot: -1, L: d.L, b: d.b, seen: t, hits: 1, hist: [] });
+
+      for (const k of [...tracks]) {
+        if (k.slot >= 0 || k.hits < CONFIRM) continue;
+        // chi è uscito e rientra da un'altra parte ritrova il suo personaggio
+        const lost = slotted().filter(o => t - o.seen > 0.3).sort((a, b) => Math.abs(Math.log(a.b.size / k.b.size)) - Math.abs(Math.log(b.b.size / k.b.size)))[0];
+        if (lost) { k.slot = lost.slot; tracks = tracks.filter(o => o !== lost); continue; }
+        for (let s = 0; s < max; s++) if (!tracks.some(o => o.slot === s)) { k.slot = s; break; }
+      }
+      tracks = tracks.filter(k => t - k.seen < (k.slot >= 0 ? FORGET : 0.3));
+      // Otto non resta fuori: se il suo posto è libero passa a chi c'è (mai a metà di una registrazione)
+      const left = slotted().sort((a, b) => a.slot - b.slot);
+      if (!locked && left.length && left[0].slot !== 0) left[0].slot = 0;
+      for (const k of left) if (k.seen === t) { k.hist.push(k.L); if (k.hist.length > 90) k.hist.shift(); }
+      return visible(t);
+    }
+    function visible(t) { return slotted().filter(k => t - k.seen < VISIBLE).sort((a, b) => a.slot - b.slot); }
+    return { update, visible, reset() { tracks = []; } };
+  }
+  return { create, normalize, body };
+})();
+if (typeof module !== 'undefined') module.exports = Persone;

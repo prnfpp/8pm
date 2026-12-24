@@ -24,9 +24,18 @@ Il volume del microfono si regola da solo. Se i microfoni sono più di uno, il m
 
 ## Scuola di ballo
 
-`scuola.html` insegna a Otto i tuoi balli. Balli davanti alla webcam (con la musica dalle casse) o carichi un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
+`scuola.html` mette te da una parte e Otto dall'altra, dalla webcam (con la musica dalle casse) o da un video caricato. Riconosce fino a quattro persone: la prima è Otto, le altre sono i suoi amici, e ognuna tiene il suo personaggio anche se esce e rientra. L'inquadratura segue chi balla.
 
-I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e mettilo nella cartella del sito al posto di quello vuoto. La scuola ha bisogno di internet per scaricare MediaPipe; 8PM solo la prima volta (vedi sotto).
+- **Otto balla come me:** ogni personaggio copia la sua persona dal vivo.
+- **Io ballo come Otto:** Otto mostra un passo alla volta, per due battute, e tu lo copi.
+
+**Registra** crea una clip con le due parti e la musica, verticale (720x1280) o orizzontale (1280x720), al massimo 90 secondi, da scaricare o condividere. Esce in MP4 dove il browser sa scriverlo (`js/clip.js`), altrimenti in WebM. Le immagini non lasciano il dispositivo.
+
+In "Otto balla come me" la stessa registrazione insegna i passi di chi fa Otto. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
+
+Chi balla deve occupare almeno metà dell'altezza del video: da più lontano MediaPipe spesso non lo vede.
+
+I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e mettilo nella cartella del sito al posto di quello vuoto. La scuola ha bisogno di internet per scaricare MediaPipe e Mediabunny (che scrive l'MP4); 8PM solo la prima volta (vedi sotto).
 
 ## YAMNet e la rete
 
@@ -85,6 +94,7 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 - `js/cast.js`: amici di Otto (personaggi secondari) e pubblico del palco.
 - `js/demo.js`: brani demo sintetici.
 - `scuola.html`, `js/scuola.js`, `js/pose2otto.js`: scuola di ballo e traduzione dei punti del corpo nelle pose di Otto.
+- `js/persone.js`, `js/scena.js`, `js/clip.js`: chi è chi tra più persone, la scena doppia tu/Otto, la clip video da scaricare.
 - `tools/bench/`: banco di prova dell'analisi su brani veri annotati a mano.
 - `tools/test/`: test della regia automatica e del filtro contro le voci (`node --test tools/test/*.test.js`).
 

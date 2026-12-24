@@ -54,7 +54,7 @@ const Ears = (() => {
     (handlers[ev] || []).forEach(f => f(data || {}));
   }
 
-  let ctx = null, input = null, analyser = null, node = null, stream = null, demo = null;
+  let ctx = null, input = null, analyser = null, node = null, stream = null, srcNode = null, demo = null;
   let fd = null, binHz = 0, chMap = null, chLo = 0, chHi = 0, eqMap = null, flLo = 0, flHi = 0;
   // anelli dell'inviluppo
   const tnov = new Float32Array(N), lowN = new Float32Array(N), snN = new Float32Array(N), midN = new Float32Array(N), hiN = new Float32Array(N);
@@ -117,7 +117,7 @@ const Ears = (() => {
         const tr = st.getAudioTracks()[0]; S.device = tr.label || '';
         // microfono staccato o preso da un'altra app
         tr.addEventListener('ended', () => { if (stream === st) { stop(); emit('ended', { mic: true }); } });
-        ctx.createMediaStreamSource(stream).connect(input);     // mai verso le casse: niente larsen
+        srcNode = ctx.createMediaStreamSource(stream); srcNode.connect(input);     // mai verso le casse: niente larsen
       } else if (mode === 'screen') {
         // l'audio che suona sul computer (scheda di Chrome, o tutto il sistema su Windows e ChromeOS):
         // funziona anche con le cuffie. Il browser vuole anche il video, che si butta subito.
@@ -134,8 +134,8 @@ const Ears = (() => {
         ctx.createMediaStreamSource(stream).connect(input);
       } else if (mode === 'element') {
         // un <video> o <audio> della pagina (scuola di ballo): si analizza e si sente dalle casse
-        const src = ctx.createMediaElementSource(demoName);
-        src.connect(input); src.connect(ctx.destination);
+        srcNode = ctx.createMediaElementSource(demoName);
+        srcNode.connect(input); srcNode.connect(ctx.destination);
       } else demo = Demo.start(ctx, input, demoName);
       if (ctx.state === 'suspended') { await ctx.resume(); live(); }
       S.running = true; S.mode = mode; resetSong(); LOG.length = 0;
@@ -147,7 +147,16 @@ const Ears = (() => {
     if (demo) { demo.stop(); demo = null; }
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (ctx) { ctx.close().catch(() => {}); }
-    ctx = null; node = null; analyser = null; S.running = false; S.mode = null; ref = 0; lvl = 0; auto = 1; env = 0; S.deadFor = 0; S.device = ''; resetSong();
+    ctx = null; srcNode = null; node = null; analyser = null; S.running = false; S.mode = null; ref = 0; lvl = 0; auto = 1; env = 0; S.deadFor = 0; S.device = ''; resetSong();
+  }
+
+  // il suono da mettere in una clip video (scuola di ballo): dal microfono si alza e si comprime, da un file passa com'è
+  function tap() {
+    if (!ctx || !srcNode) return null;
+    const dest = ctx.createMediaStreamDestination(), from = srcNode, nodes = [];
+    if (S.mode === 'mic') { const g = ctx.createGain(); g.gain.value = 1.5; nodes.push(g, ctx.createDynamicsCompressor()); }
+    let prev = from; for (const n of nodes) { prev.connect(n); prev = n; } prev.connect(dest);
+    return { stream: dest.stream, close() { try { from.disconnect(nodes[0] || dest); } catch (e) {} } };
   }
 
   function setSens(v) { S.sens = v; if (S.mode === 'mic' && input) input.gain.value = v * auto; }
@@ -549,6 +558,6 @@ const Ears = (() => {
   }
   function phase(t) { return S.locked ? clamp(1 - (next - t) / P, 0, 0.999) : 0; }
 
-  return { S, LOG, TUNE, on, hear, start, stop, setSens, wake, tick, vtime, phase, scores, debug: () => ({ auto, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
+  return { S, LOG, TUNE, on, hear, start, stop, tap, setSens, wake, tick, vtime, phase, scores, debug: () => ({ auto, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
 })();
 window.Ears = Ears;
