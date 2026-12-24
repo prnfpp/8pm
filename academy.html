@@ -10,7 +10,7 @@
   html, body { height:100%; overflow:hidden; }
   body > section { position:fixed; inset:0; display:none; }
   [data-state=casa] #casa { display:flex; }
-  [data-state=attesa] #sala, [data-state=conto] #sala, [data-state=rec] #sala { display:flex; }
+  [data-state=attesa] #sala, [data-state=conto] #sala, [data-state=rec] #sala, [data-state=prepara] #sala { display:flex; }
   [data-state=pronto] #pronto { display:flex; }
 
   /* ingresso */
@@ -54,6 +54,8 @@
   body:not([data-state=attesa]) :is(#hint, #holdBox) { display:none; }
   #msg { position:absolute; left:50%; top:20px; transform:translateX(-50%); width:max-content; max-width:92%; background:var(--bg); padding:8px 12px; font-size:15px; }
   #msg:empty { display:none; }
+  #making { position:absolute; inset:0; display:none; align-items:center; justify-content:center; text-align:center; background:#0e0f11cc; font-size:clamp(24px, 7vmin, 64px); font-weight:700; }
+  [data-state=prepara] #making { display:flex; } [data-state=prepara] #dock { visibility:hidden; }
   #dock { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   .opts { display:flex; gap:8px; flex-wrap:wrap; flex:1; }
   .opts:last-child { justify-content:flex-end; }
@@ -81,6 +83,7 @@
   <p>Balla davanti alla camera, in un massimo di quattro. Otto e i suoi amici ballano come voi, e il video è vostro.</p>
   <div class="doors">
     <button id="btnGo">BALLA CON OTTO</button>
+    <button class="ghost" id="btnClips" hidden></button>
     <a class="btn ghost" href="scuola.html">ALLENA OTTO</a>
     <a href="index.html">← torna a 8PM</a>
   </div>
@@ -93,7 +96,7 @@
     <video id="video" playsinline muted></video><canvas id="scena" width="720" height="1280"></canvas>
     <div id="hint"></div><div id="holdBox"><div id="hold"></div></div>
     <div id="barBox"><div id="bar"></div></div><div id="left"></div>
-    <div id="count"></div><div id="msg" role="status"></div>
+    <div id="count"></div><div id="making">Salvo il video…</div><div id="msg" role="status"></div>
   </div>
   <div id="dock">
     <div class="opts"><button class="ghost" id="btnStyle"></button><button class="ghost" id="btnFmt"></button><button class="ghost" id="btnDur"></button></div>
@@ -104,7 +107,8 @@
 
 <section id="pronto">
   <video id="clipVideo" controls loop playsinline></video>
-  <p id="clipMsg" class="hint"></p>
+  <div class="row" id="clipNav" hidden><button class="ghost" id="btnPrev" aria-label="Video più recente">◀</button><span id="clipPos"></span><button class="ghost" id="btnNext" aria-label="Video precedente">▶</button></div>
+  <p id="clipMsg" role="status"></p>
   <div class="row"><button id="btnShare" hidden>CONDIVIDI</button><button id="btnSave">SCARICA MP4</button><button class="ghost" id="btnAgain">RIFALLO</button></div>
 </section>
 
@@ -117,6 +121,6 @@
 <script src="js/pose2otto.js?v=32"></script>
 <script src="js/persone.js?v=32"></script>
 <script src="js/scena.js?v=32"></script>
-<script type="module" src="js/academy.js?v=32"></script>
+<script type="module" src="js/academy.js?v=33"></script>
 </body>
 </html>

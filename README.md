@@ -31,7 +31,7 @@ Due sale, dallo stesso ingresso (`academy.html`).
 - **Basta il busto:** se le gambe non si vedono, quelle di Otto vanno a tempo da sole quando ti muovi; abbassarsi e saltare si leggono dalle spalle.
 - **Inquadratura ferma e larga:** nessuno zoom, e la vista più ampia che la camera concede (ultragrandangolo dove il browser lo permette).
 - **Senza toccare lo schermo:** mani in alto per poco più di un secondo e parte il conto alla rovescia; la registrazione si ferma da sola dopo 15, 30 o 60 secondi.
-- **Il video:** verticale (720x1280) o orizzontale (1280x720), metà e metà oppure con Otto gigante, con la musica del microfono. Esce in MP4 dove il browser sa scriverlo (`js/clip.js`), altrimenti in WebM. Le immagini non lasciano il dispositivo.
+- **Il video:** verticale (720x1280) o orizzontale (1280x720), metà e metà oppure con Otto gigante, con la musica del microfono. Esce in MP4 dove il browser sa scriverlo (`js/clip.js`), altrimenti in WebM. Si scarica da solo; su iPhone si salva in Foto con un tocco. Gli ultimi cinque restano nel browser, in "I tuoi video". Le immagini non lasciano il dispositivo.
 - **Installazione:** con `academy.html?installazione` va a schermo intero e dopo ogni video torna da sola alla sala.
 
 **Allena Otto** (`scuola.html`) insegna i passi a Otto e a 8PM, una persona alla volta, dalla webcam o da un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
