@@ -371,10 +371,10 @@ Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBa
 const sale = () => Auto.goingToStage && Auto.goingToStage();
 Ears.on('riff', d => sale() || Director.requestDance('riff', d.bars));
 Ears.on('return', d => sale() || Director.requestDance('return', d.bars));
-Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.countFrom = -1; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); if (Auto.takesDrop && Auto.takesDrop()) return; Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
+Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.armed = false; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); if (Auto.takesDrop && Auto.takesDrop()) return; Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
 Ears.on('surge', d => inTeatro() ? null : Stage.on ? Stage.surge() : sale() || Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => { if (!sober()) Game.buildup(); });
-Ears.on('silence', () => Director.onSilence());
+Ears.on('silence', () => { Stage.count = 0; Stage.armed = false; Director.onSilence(); });
 Ears.on('lock', d => { setStatus(`Ritmo agganciato: ${d.bpm} BPM.`); Director.onLock(false); });
 Ears.on('tempo', d => { setStatus(`Cambio di tempo: ${d.bpm} BPM.`); Director.onLock(true); });
 Ears.on('genre', d => setStatus(`Genere: ${GENRE_NAMES[d.genre]}. I balli si adattano.`));
@@ -472,6 +472,7 @@ $('btnNew').onclick = () => { Game.look = randomLook(); Game.burst(CX, GROUND - 
 $('btnDance').onclick = () => Stage.on ? Stage.newRoutine('drop') : Director.requestDance('manual', 4);
 $('btnTrip').onclick = () => { if (Stage.on) Stage.cut(false); else if (!Director.trans) Director.depart(); };
 $('btnDrop').onclick = () => Stage.on ? Stage.drop('manuale') : Auto.takesDrop && Auto.pref === 'auto' && Auto.view === 'adventure' ? Auto.onDrop('manuale') : Director.requestDance('drop', 8);
+$('btnCount').onclick = () => Stage.startCount();
 function setMode(stage) {
   Stage.on = stage; Friends.reset();
   Director.trans = null; Director.dance = null; Director.pending = null; Game.endDance(); Game.endArrive(); Game.scene = 'world'; Game.tinfo = null; Game.charge = 0;
@@ -490,6 +491,7 @@ addEventListener('keydown', e => {
   if (e.key === 'd' || e.key === 'D') dbgOn = !dbgOn;
   if (e.key === 'p' || e.key === 'P') $('btnMode').onclick();
   if (e.key === 'f' || e.key === 'F') $('btnFull').onclick();
+  if ((e.key === 'c' || e.key === 'C') && !e.repeat && !e.ctrlKey && !e.metaKey) $('btnCount').onclick();
   if (e.key === 'Enter') { e.preventDefault(); $('btnDrop').onclick(); }
 });
 

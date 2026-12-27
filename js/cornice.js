@@ -20,6 +20,8 @@ if (/[?&]cornice\b/.test(location.search)) {
   tryStart();
   // microfono staccato: nessuno è lì a premere, si riprova da soli
   Ears.on('ended', () => { ov.style.display = 'none'; setTimeout(tryStart, 3000); });
+  // tutto il sito in cache: aperta dal web, la cornice riparte anche senza internet
+  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(e => console.warn('cache per l\'uso senza rete non disponibile:', e));
   // lo schermo non deve spegnersi
   if (navigator.wakeLock) {
     const lock = () => navigator.wakeLock.request('screen').catch(() => {});

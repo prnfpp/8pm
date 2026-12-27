@@ -2,7 +2,7 @@
 // ---------------------------------------------------------------- "mente": è musica? di che genere?
 // Una volta al secondo YAMNet (js/yamnet-worker.js) ascolta l'ultimo secondo di suono. Qui si fa la media nel tempo e si
 // passa il risultato a Ears.hear(), che decide risveglio e genere. Ritmo, riff e drop restano a js/ears.js.
-// Se YAMNet non si carica (niente rete, browser vecchio) Otto funziona come prima, solo col ritmo.
+// Se YAMNet non si carica (sito irraggiungibile, browser vecchio) Otto funziona come prima, solo col ritmo.
 // Soglie e pesi vengono da tools/bench/generi.
 function creaMente(pesi) {
   const MUSIC = 132, SHORT = 5, LONG = 10;     // "Music" tra le classi; secondi per dire se è musica, e per il genere
@@ -84,7 +84,7 @@ const Mente = typeof Worker === 'undefined' || typeof Ears === 'undefined' ? nul
   function load() {
     if (worker) return;
     M.state = 'carica';
-    try { worker = new Worker('js/yamnet-worker.js?v=30', { type: 'module' }); } catch (e) { return fail(e.message); }
+    try { worker = new Worker('js/yamnet-worker.js?v=33', { type: 'module' }); } catch (e) { return fail(e.message); }
     worker.onerror = e => fail(e.message || 'worker non partito');
     worker.onmessage = ev => {
       const d = ev.data;
