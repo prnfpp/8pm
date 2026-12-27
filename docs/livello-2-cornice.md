@@ -64,7 +64,7 @@ Va però ritarata la sensibilità: oggi la soglia del silenzio e il guadagno son
 
 ### Avvio automatico (Raspberry Pi OS)
 
-Il sito va servito **in locale** sulla cornice, così funziona anche senza internet (con la cartella `yamnet/`, vedi README; senza, riconosce musica e generi peggio). `localhost` conta come indirizzo sicuro, quindi il microfono è permesso.
+Il sito va servito **in locale** sulla cornice, così funziona anche senza internet: YAMNet è già nella cartella `yamnet/`. `localhost` conta come indirizzo sicuro, quindi il microfono è permesso.
 
 ```bash
 cd ~/8pm && python3 -m http.server 8765
@@ -83,7 +83,7 @@ Se il browser non ottiene il microfono, la cornice mostra "Tocca lo schermo per 
 
 ## Dubbi aperti
 
-1. **Il conto alla rovescia 4-3-2-1 va provato su brani veri.** Ora compare anche in avventura e le frasi si contano dal primo battito senza bassi del break, a blocchi di 4 battute. Parte solo se qualcosa sta salendo (acuti in crescita o build-up riconosciuto); se il drop non arriva riprova al massimo una volta, su un confine di 8 battute. Sul demo elettronico il 4-3-2-1 cade esatto sul drop in tutte le prove; sugli altri tre demo non parte mai a vuoto. Restano da verificare i break lunghi con pad e niente riser, e i break che iniziano con un fill a metà battuta.
+1. **Il conto alla rovescia 4-3-2-1 è solo manuale** (tasto C). In automatico dipendeva dall'"uno" della battuta, che l'analisi indovina nel 38-44% dei casi: un conto sbagliato davanti al pubblico è peggio di nessun conto. Sulla cornice serve una tastiera, o un controller che mandi il tasto C.
 2. **La regia nuova è provata solo sui demo sintetici.** Se in un locale il riff arriva tardi, Otto resta in avventura fino a 24 battute dall'aggancio. Le soglie (60 s di palco, 20 s minimi prima di un'uscita) vanno provate su un set vero.
 3. **In negozio una conversazione può ancora svegliare Otto, ma di rado.** Succede soprattutto con frasi staccate da pause (4 prove su 14 nel banco del brusio). Alla prima pausa lunga il ritmo si sgancia e dopo 30 s torna l'orologio. Se dà fastidio si alza `MUSICAL` in `js/ears.js`, al prezzo di svegliarsi più tardi, o mai, con blues e rock.
 4. **Formato della cornice.** Tutto è disegnato in 16:9. Una cornice quadrata o verticale (più "quadro" da parete) richiede di ridisegnare le scene: va deciso prima di lavorare all'arte del livello 3.

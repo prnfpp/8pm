@@ -36,21 +36,16 @@ Due sale, dallo stesso ingresso (`academy.html`).
 
 **Allena Otto** (`scuola.html`) insegna i passi a Otto e a 8PM, una persona alla volta, dalla webcam o da un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.
 
-I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e mettilo nella cartella del sito al posto di quello vuoto. L'Academy ha bisogno di internet per scaricare MediaPipe e Mediabunny (che scrive l'MP4); 8PM solo la prima volta (vedi sotto).
+I passi restano nel browser. Per portarli sulla cornice, esporta `balli.json` e mettilo nella cartella del sito al posto di quello vuoto. L'Academy ha bisogno di internet per scaricare MediaPipe e Mediabunny (che scrive l'MP4); 8PM no (vedi sotto).
 
 ## YAMNet e la rete
 
-Per capire se quello che sente è musica, e di che genere, 8PM usa YAMNet, un modello di Google che gira nel browser. L'audio non esce dal dispositivo. Al primo avvio dal microfono si scaricano circa 10 MB, poi restano in cache; senza rete e senza cache Otto funziona lo stesso, col solo ritmo, e riprova ogni minuto.
+Per capire se quello che sente è musica, e di che genere, 8PM usa YAMNet, un modello di Google che gira nel browser. Motore e modello sono nella cartella `yamnet/` del sito (28 MB, circa 10 da scaricare se il server comprime). L'audio non esce dal dispositivo, e le statistiche d'uso che la libreria manderebbe a Google sono bloccate in `js/yamnet-worker.js`.
 
-Per una cornice che non deve dipendere da internet, dalla cartella del sito:
+La cornice funziona senza internet in due modi:
 
-```bash
-mkdir -p yamnet && curl -L https://registry.npmjs.org/@mediapipe/tasks-audio/-/tasks-audio-1.5.0.tgz | tar xz -C yamnet --strip-components=1
-```
-
-```bash
-curl -L -o yamnet/yamnet.tflite https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite
-```
+- **Sito in locale** (Raspberry Pi): basta la copia del repository, non c'è altro da scaricare.
+- **Sito online** aperto con `?cornice`: alla prima apertura salva tutto nel browser (`sw.js`) e da lì in poi riparte anche senza rete. Quando la rete c'è prende gli aggiornamenti da sola.
 
 Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [tools/bench/generi/README.md](tools/bench/generi/README.md).
 
@@ -58,11 +53,11 @@ Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [to
 
 - **Auto** (predefinita): pensata per DJ set e live. Orologio in silenzio, teatro con la classica. All'inizio Otto è in avventura finché non trova tempo e riff, poi sale sul palco e ci resta per build-up, break e drop. Dopo 60 s, o quando cambia canzone, fa un'uscita intera: una volta un viaggio che arriva a destinazione, una volta una passeggiata con un amico. Se in viaggio arriva un drop, atterra subito sul palco nel mondo dove stava andando. `?regia=vecchia` riporta la regia di prima, per confrontarle.
 - **Orologio**: l'ora in cifre 8-bit bianche sopra un attraversamento pedonale. A ogni minuto Otto e tre amici attraversano e cambiano le cifre; allo scoccare dell'ora attraversa tutto il cast. Accanto, una clessidra che dura un'ora e allo scoccare dell'ora si capovolge. `?minuto=5` accelera il tempo per provarlo.
-- **Palco**: il personaggio è grande al centro e lo schermo pulsa con la cassa. Quando spariscono i bassi la tensione sale, col conto alla rovescia 4-3-2-1. Sul drop cambia il mondo di colpo. I lampi sono al massimo 3 al secondo.
+- **Palco**: il personaggio è grande al centro e lo schermo pulsa con la cassa. Quando spariscono i bassi la tensione sale. Il conto alla rovescia 4-3-2-1 lo lancia chi suona, col tasto **C**: premuto a tempo parte da quel battito, e alla fine arriva il drop. Ripremuto, si annulla. Sul drop cambia il mondo di colpo. I lampi sono al massimo 3 al secondo.
 - **Teatro**: con la musica classica Otto dirige l'orchestra in frac. I gesti seguono il volume, non il battito: raccolti nel piano, larghi nel forte, mano sinistra in alto e lampadario acceso nei crescendo. Ogni strumento si muove con le sue note. Se è un valzer la platea diventa una sala da ballo con quattro coppie. Quando la musica tace: inchino, applausi e rose. In automatico entra solo se YAMNet riconosce la classica.
 - **Avventura**: il personaggio viaggia tra 11 mondi con 7 mezzi, ~40 attività ed eventi a sorpresa. Balla quando sente riff, ritornelli e drop.
 
-Con la musica lenta (genere Lenta / Chill) Otto resta sobrio in tutte le viste: solo mosse morbide, niente lampi, conto alla rovescia o drop automatici. Con `?cornice` fa così anche finché non ha riconosciuto il genere.
+Con la musica lenta (genere Lenta / Chill) Otto resta sobrio in tutte le viste: solo mosse morbide, niente lampi o drop automatici. Con `?cornice` fa così anche finché non ha riconosciuto il genere.
 
 Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, notte, con sole e luna che si spostano. Alba e tramonto cambiano con le stagioni (stima per il nord Italia). Luna, fondale e città neon hanno la loro luce. `?ora=19:30` prova un'altra ora, `?ora=6&minuto=1` fa vedere un giorno intero in 24 minuti.
 
@@ -73,6 +68,7 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 | F | schermo intero |
 | P | auto / palco / avventura / teatro / orologio |
 | Invio | drop manuale |
+| C | conto alla rovescia 4-3-2-1 e drop |
 | Spazio | balla |
 | N | nuovo personaggio |
 | V | cambia mondo |
@@ -87,7 +83,8 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 - `js/hourglass.js`: orologio con parata e clessidra da un'ora.
 - `js/teatro.js`: il teatro, con Otto direttore, l'orchestra, il pubblico e le coppie del valzer.
 - `js/auto.js`: regia automatica tra orologio, avventura, palco e teatro.
-- `js/cornice.js`: modalità cornice (`?cornice`): solo schermo, ascolto automatico.
+- `js/cornice.js`, `sw.js`: modalità cornice (`?cornice`): solo schermo, ascolto automatico, sito in cache per l'uso senza rete.
+- `yamnet/`: motore MediaPipe Tasks Audio 1.5.0 e modello YAMNet, di Google (licenza Apache 2.0).
 - `js/director.js`, `js/game.js`: regia e motore dell'avventura.
 - `js/cielo.js`: il cielo dei mondi in base all'ora vera.
 - `js/worlds.js`, `js/vehicles.js`, `js/events.js`: mondi, mezzi ed eventi.
@@ -109,4 +106,3 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 - Con YAMNet, sulla pagina vera e 45 brani mai visti (microfono finto di Chromium): sveglio in 43 casi, di solito in 7-9 s, genere giusto in 28. Col solo ritmo erano 35 e 5. Pop e disco restano deboli (1 su 9 giusti); una voce a cappella non sveglia. I punti qui sotto sul risveglio descrivono il solo ritmo, che resta come riserva. Non ancora provato in una stanza vera né sul Raspberry Pi.
 - Voce e brusio svegliano Otto di rado: dall'orologio si esce solo quando il tempo è agganciato, e per agganciare serve un ritmo che si ripete per qualche secondo (cassa, o rullante e charleston). Provato con `tools/bench/brusio.js` su voci mai usate per tarare (FLEURS italiano, 56 prove da 90 s): nessun aggancio con parlato continuo e brusio di 4 e 8 voci, 4 prove su 14 con frasi staccate da pause di 3,5 s. Se una voce aggancia, Otto torna all'orologio alla prima pausa lunga o quando il ritmo non si ripete più da 30 s. Il prezzo: su 120 estratti GTZAN da 30 s aggancia il 74% (prima l'86%), a metà dei casi entro 11 s (prima 6); blues, rock, jazz e classica sono i più penalizzati. Non è ancora rimisurato con le annotazioni (battiti-F, BPM giusto). La soglia è `MUSICAL` in `js/ears.js`: più alta vuol dire meno voci e meno blues.
 - Musica con brusio sopra: provato su 100 brani GTZAN da 30 s con 8 voci mescolate (`tools/bench/festa.js`). Aggancia nel 75% dei casi senza brusio, 69% con la musica 12 dB sopra le voci, 58% a +6 dB, 39% alla pari, 18% con le voci 6 dB sopra. Quando aggancia, il BPM è quasi sempre quello che trova senza brusio. Con molte voci conviene mettere il microfono vicino alla cassa o prendere il segnale dal mixer.
-- Il conto alla rovescia prima del drop è una stima: conta blocchi di 4 battute dall'inizio del break e parte solo se sente un riser. È tarato solo sul demo elettronico.

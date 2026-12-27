@@ -8,7 +8,7 @@ const bigG = bigCv.getContext('2d'); bigG.imageSmoothingEnabled = false;
 const PAL = { elettronica: ['#ff2bd6', '#00e5ff', '#7cff4f'], hiphop: ['#ffd700', '#ff5a36', '#ffffff'], rock: ['#ff3b3b', '#ff9f1a', '#ffe14d'], funk: ['#ffd400', '#ff4fa3', '#4fd8ff'], pop: ['#ff6fb5', '#ffe14d', '#6fc3ff'], chill: ['#f59a7a', '#8fbfaf', '#c9a0ff'] };
 
 const Stage = {
-  on: true, beat: 0, bar: 0, routine: null, rStart: 0, rBars: 4, pulse: 0, hit: 0, buildBeat: -1, tBeat: 0, count: 0, riseHist: [], tries: 0, countFrom: -1, dropUntil: -1, lastDropT: -99, lastCut: 0,
+  on: true, beat: 0, bar: 0, routine: null, rStart: 0, rBars: 4, pulse: 0, hit: 0, buildBeat: -1, tBeat: 0, count: 0, armed: false, dropUntil: -1, lastDropT: -99, lastCut: 0,
   flashes: [], scroll: 0, hiHist: [], tension: 0, peakBeats: 0, released: false, jumpT: -99, recent: [], waitMsg: true,
 
   pal() { return PAL[Ears.S.genre] || PAL.elettronica; },
@@ -28,11 +28,11 @@ const Stage = {
     const S = Ears.S, dropping = this.bar < this.dropUntil;
     if (dropping) { this.burst(rndi(6, 12)); if (inBar === 0) this.flash(0.22); }
   },
-  // tensione e conto alla rovescia: girano a ogni battito in tutte le viste, perché il conto si vede anche in avventura
+  // conto alla rovescia e tensione: girano a ogni battito in tutte le viste, perché il conto si vede anche in avventura
   track(inBar) {
-    this.tBeat++;
-    // nel lento niente tensione né conto alla rovescia: il drop non arriva
-    if (sober()) { this.tension = 0; this.buildBeat = -1; this.count = 0; this.countFrom = -1; return; }
+    this.tBeat++; this.stepCount();
+    // nel lento niente tensione: il drop non arriva
+    if (sober()) { this.tension = 0; this.buildBeat = -1; return; }
     const S = Ears.S;
     // tensione: parte quando spariscono i bassi, sale più in fretta se gli acuti crescono (build-up)
     let hi = 0; for (let b = 10; b < 16; b++) hi += S.eq[b]; this.hiHist.push(hi / 6); if (this.hiHist.length > 8) this.hiHist.shift();
@@ -43,22 +43,17 @@ const Stage = {
     // se il drop non arriva, la tensione non resta appesa: dopo 8 battiti al massimo si scioglie e si torna a ballare
     this.peakBeats = this.tension > 0.9 ? this.peakBeats + 1 : 0;
     if (this.peakBeats > 8 || (this.buildBeat >= 0 && this.tBeat - this.buildBeat > 96)) { this.released = true; this.buildBeat = -1; this.peakBeats = 0; }
-    // conto alla rovescia "previsto": il drop cade quasi sempre alla fine di un blocco di 4 battute contate dall'inizio del break.
-    // Si conta sull'ultima battuta del blocco solo se sta salendo qualcosa (acuti in crescita o build-up).
-    // Se il drop non arriva si riprova al massimo una volta, e solo su un confine di 8 battute.
-    this.riseHist.push(rising ? 1 : 0); if (this.riseHist.length > 8) this.riseHist.shift();
-    if (!S.breakdown && !S.building) { this.tries = 0; this.countFrom = -1; }
-    const into = S.beat - S.breakStart, pos = wrap(into, 16), blk = Math.floor(into / 16);
-    if (S.locked && S.breakdown && S.breakStart >= 0 && into >= 12 && pos === 12 && this.countFrom < 0) {
-      const riser = S.building || this.riseHist.reduce((a, b) => a + b, 0) >= 3;
-      const okBlock = this.tries === 0 || (this.tries === 1 && blk % 2 === 1);
-      if (riser && okBlock) { this.countFrom = S.beat; this.tries++; Ears.LOG.push({ ev: 'countdown', blk, t: +Ears.vtime().toFixed(2) }); }
-    }
-    if (this.countFrom >= 0) {
-      const k = S.beat - this.countFrom;
-      this.count = k < 4 ? 4 - k : 0;
-      if (k >= 4) this.countFrom = -1;
-    } else this.count = 0;
+  },
+  // conto alla rovescia: lo lancia solo chi suona (tasto C). L'"uno" stimato dall'analisi non è abbastanza sicuro per farlo da soli.
+  // Premuto a tempo, il 4 è il battito appena suonato; altrimenti il prossimo. Alla fine parte il drop. Ripremuto, si annulla.
+  startCount() {
+    if (this.count || this.armed) { this.count = 0; this.armed = false; return; }
+    if (Auto.view === 'clock' || Auto.view === 'theatre') return;
+    if (Clock.phase(Ears.vtime()) < 0.35) this.count = 4; else this.armed = true;
+  },
+  stepCount() {
+    if (this.armed) { this.armed = false; this.count = 4; }
+    else if (this.count && --this.count === 0) $('btnDrop').onclick();
   },
   onBar() {
     this.bar++;
@@ -71,7 +66,7 @@ const Stage = {
   drop(src, dest) {
     const t = performance.now() / 1000;
     if (t - this.lastDropT < 4) return;
-    this.lastDropT = t; this.dropUntil = this.bar + 8; this.buildBeat = -1; this.count = 0; this.countFrom = -1; this.tension = 0;
+    this.lastDropT = t; this.dropUntil = this.bar + 8; this.buildBeat = -1; this.count = 0; this.armed = false; this.tension = 0;
     this.cut(true, dest);
     this.flash(0.9); Game.shake = 1.2; this.jumpT = Ears.vtime(); this.burst(70);
     this.newRoutine('drop');
@@ -142,7 +137,7 @@ const Stage = {
 
     this.drawCount();
   },
-  // conto alla rovescia sul finale del build-up (palco e avventura)
+  // le cifre del conto alla rovescia (palco e avventura)
   drawCount() {
     if (this.count <= 0) return;
     const P = this.pal();

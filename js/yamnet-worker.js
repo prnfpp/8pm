@@ -1,21 +1,13 @@
 // YAMNet (Google, 521 classi di suoni) in un worker, così la grafica non perde fotogrammi.
 // Riceve { x, sr, k }: circa 1 s di suono, la sua frequenza e il guadagno per portarlo a -20 dBFS. Restituisce { s }: 521 punteggi.
-// L'audio non esce mai dal dispositivo: dalla rete arrivano solo il motore (~6 MB) e il modello (4 MB), che restano in cache.
-// Se accanto alla pagina c'è la cartella yamnet/ (vedi README) si usa quella e internet non serve mai.
-const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@1.5.0';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
+// L'audio non esce mai dal dispositivo. Motore e modello stanno nella cartella yamnet/ del sito: internet non serve.
 const SR = 16000, WIN = 15600;
-const LOCAL = new URL('../yamnet', import.meta.url).href;
+const DIR = new URL('../yamnet', import.meta.url).href;
 let net = null;
 
-async function modelBytes(local) {
-  if (local) return new Uint8Array(await (await fetch(LOCAL + '/yamnet.tflite')).arrayBuffer());
-  // il server del modello lo lascia in cache solo un'ora: si tiene da parte, così la cornice riparte anche senza rete
-  let box = null; try { box = await caches.open('8pm-modelli'); } catch (e) { /* cache non disponibile */ }
-  let r = box && await box.match(MODEL);
-  if (!r) { r = await fetch(MODEL); if (!r.ok) throw new Error('modello: ' + r.status); if (box) await box.put(MODEL, r.clone()).catch(() => {}); }
-  return new Uint8Array(await r.arrayBuffer());
-}
+// MediaPipe manda a Google statistiche d'uso (odml.pa.googleapis.com): qui dentro si parla solo col proprio sito
+const webFetch = self.fetch.bind(self);
+self.fetch = (r, o) => new URL(r.url || r, self.location.href).origin === self.location.origin ? webFetch(r, o) : Promise.reject(new TypeError('richiesta esterna bloccata'));
 
 // ricampionamento a 16 kHz con seno cardinale finestrato (taglia anche ciò che sta sopra gli 8 kHz)
 function resample(x, sr) {
@@ -29,10 +21,10 @@ function resample(x, sr) {
 }
 
 async function load() {
-  const local = await fetch(LOCAL + '/yamnet.tflite', { method: 'HEAD' }).then(r => r.ok, () => false), base = local ? LOCAL : MP;
-  const { AudioClassifier, FilesetResolver } = await import(base + '/audio_bundle.mjs');
-  const files = await FilesetResolver.forAudioTasks(base + '/wasm', true);
-  net = await AudioClassifier.createFromOptions(files, { baseOptions: { modelAssetBuffer: await modelBytes(local) }, maxResults: -1 });
+  const { AudioClassifier, FilesetResolver } = await import(DIR + '/audio_bundle.mjs');
+  const files = await FilesetResolver.forAudioTasks(DIR + '/wasm', true);
+  const r = await fetch(DIR + '/yamnet.tflite'); if (!r.ok) throw new Error('modello: ' + r.status);
+  net = await AudioClassifier.createFromOptions(files, { baseOptions: { modelAssetBuffer: new Uint8Array(await r.arrayBuffer()) }, maxResults: -1 });
   net.classify(new Float32Array(WIN), SR);     // il primo giro è il più lento: si fa a vuoto
 }
 load().then(() => postMessage({ ready: true }), e => postMessage({ error: String(e && e.message || e) }));
