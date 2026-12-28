@@ -49,7 +49,8 @@ const Stage = {
   startCount() {
     if (this.count || this.armed) { this.count = 0; this.armed = false; return; }
     if (Auto.view === 'clock' || Auto.view === 'theatre') return;
-    if (Clock.phase(Ears.vtime()) < 0.35) this.count = 4; else this.armed = true;
+    // chi preme segue la musica, non le immagini: si toglie l'anticipo del ritardo schermo
+    if (Clock.phase(Ears.vtime()) - Ears.S.lead / Clock.P() < 0.35) this.count = 4; else this.armed = true;
   },
   stepCount() {
     if (this.armed) { this.armed = false; this.count = 4; }
