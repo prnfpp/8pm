@@ -361,7 +361,8 @@ const Ears = (() => {
     // l'inseguitore vede un altro tempo o un'altra fase, e per 3 s ha ragione lui
     const off = Math.abs(wrap(hn - next + P / 2, P) - P / 2), other = Math.abs(hp / P - 1) > 0.06 && Math.abs(hp / P / 2 - 1) > 0.06;
     dis = (other || off > 0.2 * P) && qH > Math.max(LOCK_Q, nq + 0.1) ? dis + st : Math.max(0, dis - 2 * st);
-    if (dis > 3) { dis = 0; if (other) lock(60 / hp, hopT, true, hn); else { next = hn; while (next < hopT) next += P; pend = []; downAcc = [0, 0, 0, 0]; emit('resync'); } }
+    // da qui guida lei: con la qualità media ancora bassa l'analisi classica rimetterebbe subito il battito dov'era, e così via
+    if (dis > 3) { dis = 0; mq = Math.max(mq, qH); if (other) lock(60 / hp, hopT, true, hn); else { next = hn; while (next < hopT) next += P; pend = []; downAcc = [0, 0, 0, 0]; emit('resync'); } }
   }
 
   // clock MIDI (js/midi.js): tempo, fase e "uno" arrivano dalla console, l'audio serve solo a sapere se c'è musica

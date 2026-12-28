@@ -76,3 +76,21 @@ test('se la rete non si carica si torna all\'analisi classica', async () => {
   const r = await run(beat(124, 14), { hook: E => { E.TUNE.neural = false; } });
   assert.ok(r.S.locked && Math.abs(r.S.bpm - 124) < 2, `BPM ${r.S.bpm}`);
 });
+
+test('se la rete e l\'analisi classica sentono il battito in due punti diversi, non se lo rimpallano', async () => {
+  // rete finta: incerta per 15 s, poi sicura, a mezzo battito dalla cassa che guida l'analisi classica
+  const P = 0.5;
+  const setup = sb => {
+    sb.Neuro.create = (rate, on) => { let n = 0; const hop = rate / 50; return { push(buf) {
+      for (let i = 0; i < buf.length; i++) if (++n % hop === 0) {
+        const t = n / rate, k = (t + P / 2) % P, d = Math.min(k, P - k);
+        on(t < 15 ? 0.05 : d < 0.015 ? 0.9 : 0.01, 0, buf.length - 1 - i);
+      }
+    } }; };
+  };
+  const r = await run(beat(120, 45), { noTick: true, setup });
+  const flips = r.events.filter(e => e.ev === 'resync' || e.ev === 'tempo');
+  assert.ok(flips.length >= 1 && flips.length <= 2, `spostamenti a ${flips.map(e => e.t.toFixed(1))}`);
+  const b = r.beats.filter(x => x.t > 30); assert.ok(b.length > 25);
+  for (const x of b) assert.ok(Math.abs((x.t % P) - P / 2) < 0.06, `battito a ${x.t}`);
+});
