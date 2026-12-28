@@ -97,7 +97,25 @@ ESCLUDI=escludi.txt SPLIT=pari node tools/bench/train_tempo.js /tmp/tempo.json /
 
 `lista.tsv` ha una riga per brano: percorso del wav, tab, BPM vero. `escludi.txt` elenca i brani GiantSteps di drum and bass, dubstep, breaks, glitch hop, hardcore, psytrance, chill-out, hip hop, reggae-dub e dj-tools: lì il BPM annotato segue convenzioni opposte (174 contro 87, 140 contro 70) e confonde il modello. Allenare su tutti i dati senza `SPLIT=pari` oggi non converge bene: nella pagina ci sono i pesi allenati sui brani pari.
 
-## Risultati (brani dispari, mai visti in allenamento)
+## La rete neurale
+
+`js/neuro.js` calcola BeatNet in JavaScript. I pesi si rigenerano così, dal file nel pacchetto PyPI `BeatNet`:
+
+```bash
+python tools/bench/pesi_neuro.py model_1_weights.pt js/neuro.bin
+```
+
+`TUNE='{"neural":false}'` spegne la rete e misura l'analisi classica.
+
+## Drop e BPM su house e techno
+
+```bash
+META=dispari node tools/bench/drop.js /percorso/giantsteps-tempo-dataset /percorso/wav 160
+```
+
+## Risultati storici, prima della rete (brani dispari, mai visti in allenamento)
+
+I numeri attuali sono nel README principale.
 
 | | Prima | Ora |
 |---|---|---|
