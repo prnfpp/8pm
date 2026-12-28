@@ -95,3 +95,16 @@ test('energia: chi si muove ne ha, chi è fermo no', () => {
   assert.ok(run(P, 0, 20, () => [person(0.5)])[0].energy < 0.1);
   assert.ok(run(P, 1, 20, i => [person(0.5, { right: i % 8 < 4 ? UP : DOWN })])[0].energy > 0.5);
 });
+test('da vicino MediaPipe vede quattro volte la stessa persona: stesso naso, spalle diverse, un solo Otto', () => {
+  // spalle (centro x, y, larghezza) e naso da un fotogramma vero, più due amici veri affiancati
+  const ghost = ([x, y, w], n) => { const L = person(x, { s: w / 0.7, feet: 0.1 }).map((p, i) => ({ x: p.x, y: p.y - 0.3 + y, v: i > 22 ? 0.1 : p.v })); L[0] = { x: n[0], y: n[1], v: 1 }; return L; };
+  const real = ghost([0.39, 0.72, 0.28], [0.39, 0.578]), copies = [ghost([0.39, 0.61, 0.13], [0.385, 0.546]), ghost([0.39, 0.54, 0.1], [0.377, 0.51]), ghost([0.39, 0.65, 0.23], [0.389, 0.539])];
+  const P = Persone.create(4), v = run(P, 0, 40, i => i % 2 ? [...copies, real] : [real, ...copies.slice(i % 3)], true);
+  assert.strictEqual(v.length, 1); assert.strictEqual(v[0].slot, 0);
+  assert.strictEqual(run(Persone.create(4), 0, 20, () => [person(0.4), person(0.58)]).length, 2, 'due persone vicine restano due');
+});
+test('chi si alza e resta in alto non lascia Otto a mezz\'aria', () => {
+  const k = { pose: { y: 6, l: 'tuck' } }; PoseMap.land(k, 1); assert.strictEqual(k.pose.y, 6);
+  k.pose = { y: 6, l: 'tuck' }; PoseMap.land(k, 1.7); assert.strictEqual(k.pose.y, undefined); assert.strictEqual(k.pose.l, 'stand');
+  k.pose = { l: 'stand' }; PoseMap.land(k, 2); k.pose = { y: 5, l: 'tuck' }; PoseMap.land(k, 3); assert.strictEqual(k.pose.y, 5);
+});

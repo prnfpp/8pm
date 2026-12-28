@@ -5,6 +5,7 @@
 // Con più persone MediaPipe non attenua il tremolio dei punti: lo si fa qui.
 const Persone = (() => {
   const CONFIRM = 3;      // fotogrammi prima di credere a una persona nuova
+  const NEWCOMER = 0.3;   // secondi prima di far entrare qualcun altro quando in scena c'è già una persona
   const VISIBLE = 0.6;    // secondi senza vederla prima di toglierla dalla scena
   const FORGET = 5;       // secondi prima di liberare il suo posto
   const REACH = 1.6;      // quanto può spostarsi tra due fotogrammi, in lunghezze del busto
@@ -24,8 +25,14 @@ const Persone = (() => {
     const slotted = () => tracks.filter(k => k.slot >= 0);
     function update(list, t, locked = false) {
       // la stessa persona trovata due volte conta una volta
-      const dets = [];
-      for (const L of list) { const b = body(L); if (!dets.some(d => Math.hypot(d.b.x - b.x, d.b.y - b.y) < 0.35 * Math.min(d.b.size, b.size))) dets.push({ L, b }); }
+      // MediaPipe, da vicino e a mezzo busto, trova la stessa persona fino a quattro volte: spalle diverse ma stesso naso.
+      // Tra i doppioni vale quello che somiglia di più a com'era la persona un attimo fa, altrimenti il più grande e più visibile.
+      const all = list.map(L => {
+        const b = body(L), near = tracks.filter(k => k.slot >= 0 && t - k.seen < 0.5).map(k => Math.hypot(k.b.x - b.x, k.b.y - b.y) / k.b.size + Math.abs(Math.log(k.b.size / b.size)));
+        return { L, b, near: Math.min(9, ...near), big: b.size * L.slice(0, 17).reduce((s, p) => s + p.v, 0) };
+      }).sort((a, b) => a.near - b.near || b.big - a.big);
+      const dets = [], gap = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+      for (const d of all) if (!dets.some(o => gap(o.b, d.b) < 0.35 * Math.min(o.b.size, d.b.size) || gap(o.L[0], d.L[0]) < 0.3 * Math.max(o.b.size, d.b.size))) dets.push(d);
 
       const pairs = [];
       for (const k of tracks) for (const d of dets) {
@@ -49,13 +56,14 @@ const Persone = (() => {
         k.energy += (Math.min(e, 6) - k.energy) * (1 - Math.exp(-dt * 3)); k.was = k.L;
         k.b = b; k.seen = t; k.hits++;
       }
-      for (const d of dets) if (!usedD.has(d)) tracks.push({ slot: -1, L: d.L, b: d.b, seen: t, hits: 1, hist: [], was: d.L, energy: 0 });
+      for (const d of dets) if (!usedD.has(d)) tracks.push({ slot: -1, L: d.L, b: d.b, seen: t, born: t, hits: 1, hist: [], was: d.L, energy: 0 });
 
       for (const k of [...tracks]) {
         if (k.slot >= 0 || k.hits < CONFIRM) continue;
         // chi è uscito e rientra da un'altra parte ritrova il suo personaggio
         const lost = slotted().filter(o => t - o.seen > 0.3).sort((a, b) => Math.abs(Math.log(a.b.size / k.b.size)) - Math.abs(Math.log(b.b.size / k.b.size)))[0];
         if (lost) { k.slot = lost.slot; tracks = tracks.filter(o => o !== lost); continue; }
+        if (t - k.born < NEWCOMER && visible(t).length) continue;
         for (let s = 0; s < max; s++) if (!tracks.some(o => o.slot === s)) { k.slot = s; break; }
       }
       tracks = tracks.filter(k => t - k.seen < (k.slot >= 0 ? FORGET : 0.3));
