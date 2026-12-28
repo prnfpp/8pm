@@ -71,6 +71,8 @@ export async function createDetector(numPoses) {
       if (slow > 3 && !cpu && !busy) { cpu = true; lm.setOptions({ baseOptions: { delegate: 'CPU' } }).catch(e => console.warn(e)); }
       return list;
     },
+    // cercare solo le persone che ci sono: meno doppioni e meno lavoro
+    async people(n) { if (n !== numPoses) { numPoses = n; await lm.setOptions({ numPoses: n }); } },
     reset() { view = 0; empty = 0; },
   };
 }

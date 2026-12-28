@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- Otto Academy, sala da ballo: Otto e i suoi amici ballano come chi sta davanti alla camera
 // Pensata per funzionare senza toccare lo schermo: mani in alto e parte la registrazione, che si ferma da sola.
-import * as Ripresa from './ripresa.js?v=32';
+import * as Ripresa from './ripresa.js?v=38';
 import * as Clip from './clip.js?v=33';
 
 const MAX_PEOPLE = 4, COLORS = ['#ffcc3d', '#4fd8ff', '#ff6fb5', '#7cff4f'];
@@ -18,6 +18,8 @@ let state = 'casa';        // casa, attesa (camera accesa), conto, rec, prepara 
 let detector = null, mirror = false, facing = 'user', clip = null, recT0 = 0, count = null, handsT = 0, rearm = 0, starting = false;
 // si parte dal formato delle storie: verticale, tu e Otto insieme
 let fmt = 'v', side = 1, style = store.get('scena2', 'insieme'), dur = +store.get('durata', '15');
+// in quanti si balla: MediaPipe da vicino vede la stessa persona più volte, quindi lo dice chi balla. L'installazione parte da 4.
+let group = +store.get('persone', KIOSK ? '4' : '1');
 const people = Persone.create(MAX_PEOPLE);
 Ears.TUNE.voiceGate = false;
 const now = () => performance.now() / 1000;
@@ -35,8 +37,8 @@ async function enter() {
     ({ mirror } = await Ripresa.openCam(video, facing));
     let mic = true; await Ears.start('mic').catch(() => { mic = false; });
     $('homeMsg').textContent = 'Otto si scalda…';
-    if (!detector) detector = await Ripresa.createDetector(MAX_PEOPLE);
-    people.reset(); detector.reset(); Scena.reset(); Clip.preload(); Ripresa.stayAwake(true);
+    if (!detector) detector = await Ripresa.createDetector(group);
+    await detector.people(group); people.limit(group); people.reset(); detector.reset(); Scena.reset(); Clip.preload(); Ripresa.stayAwake(true);
     go('attesa'); requestAnimationFrame(loop);
     say(mic ? '' : 'Senza microfono: Otto balla, ma il video sarà muto.', 6);
     $('btnFlip').hidden = !(Ripresa.PHONE && await Ripresa.camCount() > 1);
@@ -86,7 +88,7 @@ function found(list, t) {
   // Otto sta dal lato libero; mentre si registra non si sposta
   if (vis.length === 1) { const x = vis[0].b.x / aspect; if (x > 0.6) side = -1; else if (x < 0.4) side = 1; }
   const narrow = vis.length > 1 && fmt === 'v' && aspect > 1 && style === 'insieme';
-  $('hint').textContent = !vis.length ? 'Mettiti davanti, basta il busto' : narrow && !handsT ? 'In gruppo: scegli ORIZZONTALE' : handsT ? 'Tieni su le mani…' : 'Mani in alto per registrare';
+  $('hint').textContent = !vis.length ? 'Mettiti davanti, basta il busto' : narrow && !handsT ? 'In gruppo viene meglio ORIZZONTALE' : handsT ? 'Tieni su le mani…' : 'Mani in alto per registrare';
 }
 function draw(t) {
   const S = Ears.S, vis = people.visible(t);
@@ -159,8 +161,8 @@ function download() { const a = document.createElement('a'); a.href = url; a.dow
 
 // ---------------------------------------------------------------- pulsanti
 const LABEL = { insieme: 'TU E OTTO INSIEME', diviso: 'METÀ E METÀ', gigante: 'OTTO GIGANTE' };
-function labels() { $('btnStyle').textContent = LABEL[style]; $('btnFmt').textContent = fmt === 'v' ? 'VERTICALE' : 'ORIZZONTALE'; $('btnDur').textContent = `${dur} SECONDI`; }
-if (!LABEL[style]) style = 'insieme'; if (![15, 30, 60].includes(dur)) dur = 15; labels();
+function labels() { $('btnStyle').textContent = LABEL[style]; $('btnFmt').textContent = fmt === 'v' ? 'VERTICALE' : 'ORIZZONTALE'; $('btnDur').textContent = `${dur} SECONDI`; $('btnWho').textContent = group === 1 ? 'DA SOLO' : `IN ${group}`; }
+if (!LABEL[style]) style = 'insieme'; if (![15, 30, 60].includes(dur)) dur = 15; if (![1, 2, 3, 4].includes(group)) group = 1; labels();
 const idle = fn => () => { if (state === 'attesa') { fn(); labels(); } };       // a registrazione in corso non si cambia niente
 $('btnGo').onclick = enter;
 $('btnExit').onclick = leave;
@@ -169,6 +171,7 @@ $('btnStyle').onclick = idle(() => { style = { insieme: 'diviso', diviso: 'gigan
 $('btnFmt').onclick = idle(() => { fmt = fmt === 'v' ? 'o' : 'v'; });
 $('btnDur').onclick = idle(() => { dur = { 15: 30, 30: 60, 60: 15 }[dur]; store.set('durata', dur); });
 $('btnCast').onclick = idle(newCast);
+$('btnWho').onclick = idle(() => { group = group % MAX_PEOPLE + 1; store.set('persone', group); people.limit(group); Scena.reset(); detector.people(group).catch(e => console.warn(e)); });
 $('btnFlip').onclick = idle(async () => {
   facing = facing === 'user' ? 'environment' : 'user'; people.reset();
   try { ({ mirror } = await Ripresa.openCam(video, facing)); } catch (e) { say('Non riesco a cambiare camera.', 5); }

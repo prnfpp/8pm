@@ -108,3 +108,13 @@ test('chi si alza e resta in alto non lascia Otto a mezz\'aria', () => {
   k.pose = { y: 6, l: 'tuck' }; PoseMap.land(k, 1.7); assert.strictEqual(k.pose.y, undefined); assert.strictEqual(k.pose.l, 'stand');
   k.pose = { l: 'stand' }; PoseMap.land(k, 2); k.pose = { y: 5, l: 'tuck' }; PoseMap.land(k, 3); assert.strictEqual(k.pose.y, 5);
 });
+test('da solo: qualunque cosa veda MediaPipe, in scena c\'è un solo Otto', () => {
+  const P = Persone.create(4); P.limit(1);
+  const v = run(P, 0, 60, i => i % 3 ? [person(0.8), person(0.3), person(1.4)] : [person(1.4), person(0.8)], true);
+  assert.strictEqual(v.length, 1); assert.strictEqual(v[0].slot, 0); assert.ok(Math.abs(v[0].b.x - 0.8) < 0.05);
+  P.limit(2); assert.strictEqual(run(P, 3, 20, () => [person(0.8), person(1.4)]).length, 2);
+});
+test('solo il busto: alzare le braccia solleva le spalle ma non è un salto', () => {
+  const L = bust(0, { left: UP, right: UP }); for (const i of [11, 12]) L[i].y -= 0.06;
+  assert.notStrictEqual(PoseMap.toOtto(L, PoseMap.calibrate([bust()])).l, 'tuck');
+});

@@ -11,6 +11,14 @@ const Scena = (() => {
   blur.width = blur.height = 24;
   const logo = new Image(); logo.src = 'academy.svg';
   let xs = {}, lastT = 0;
+  // in verticale tutto sta sopra SAFE: sotto, le storie mettono la barra per rispondere (20% in basso, 14% in alto)
+  const SAFE = 1024, FOOT_V = 850;
+  // il logo sta in basso al centro, sotto Otto
+  function drawLogo(g, cx, bottom, height) {
+    if (!logo.complete || !logo.naturalWidth) return;
+    const w = height * logo.naturalWidth / logo.naturalHeight;
+    g.save(); g.imageSmoothingEnabled = true; g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowBlur = 14; g.drawImage(logo, cx - w / 2, bottom - height, w, height); g.restore();
+  }
 
   // disposizioni: "insieme" tu e Otto nella stessa inquadratura (drawTogether); "diviso" metà e metà; "gigante" Otto a tutto schermo, che si vede anche da lontano, e tu in un riquadro.
   // Il riquadro della camera prende la forma del video, così mostra tutto quello che la camera vede.
@@ -20,7 +28,7 @@ const Scena = (() => {
       const w = v ? (aspect < 1 ? 270 : 400) : (aspect < 1 ? 230 : 400);
       return { otto: [0, 0, W, H], you: [22, 22, w, Math.round(w / aspect)], inset: true };
     }
-    if (v) { const h = Math.round(clamp(W / aspect, 500, 680)); return { you: [0, 0, W, h], otto: [0, h + 6, W, H - h - 6] }; }
+    if (v) { const h = Math.round(clamp(W / aspect, 440, 520)); return { you: [0, 0, W, h], otto: [0, h + 6, W, H - h - 6] }; }
     const w = Math.round(clamp(H * aspect, 480, 740)); return { you: [0, 0, w, H], otto: [w + 6, 0, W - w - 6, H] };
   }
 
@@ -61,8 +69,8 @@ const Scena = (() => {
   }
 
   // pista da ballo a pixel grossi: fasci di luce e piastrelle che cambiano sul battito
-  function drawRoom(g, [px, py, pw, ph], o) {
-    const S = 8, w = Math.ceil(pw / S), h = Math.ceil(ph / S), floor = Math.round(h * 0.74), pal = PALS[o.genre] || PALS.pop;
+  function drawRoom(g, [px, py, pw, ph], o, level = 0.74) {
+    const S = 8, w = Math.ceil(pw / S), h = Math.ceil(ph / S), floor = Math.round(h * level), pal = PALS[o.genre] || PALS.pop;
     if (room.width !== w || room.height !== h) { room.width = w; room.height = h; }
     rg.globalAlpha = 1; rg.fillStyle = '#17112b'; rg.fillRect(0, 0, w, h);
     rg.fillStyle = '#1f183a'; for (let x = 0; x < w; x += 10) rg.fillRect(x, 0, 1, floor);
@@ -83,14 +91,14 @@ const Scena = (() => {
     return py + floor * S;
   }
 
-  function drawOtto(g, box, o, dt) {
-    const [px, py, pw, ph] = box;
+  function drawOtto(g, box, o, dt, footY) {
+    const [px, py, pw, ph] = box, v = !!footY;
     g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip();
-    const floorY = drawRoom(g, box, o), list = [...o.dancers].sort((a, b) => a.x - b.x), n = Math.max(1, list.length);
-    const S = Math.floor(Math.min(ph / 38, pw / (n * 23))), w = Math.ceil(pw / S), h = Math.ceil(ph / S);
+    const floorY = drawRoom(g, box, o, v ? (footY - py) / ph - 0.08 : 0.74), list = [...o.dancers].sort((a, b) => a.x - b.x), n = Math.max(1, list.length);
+    const S = Math.floor(Math.min(v ? (footY - py) / 27 : ph / 38, pw / (n * 23))), w = Math.ceil(pw / S), h = Math.ceil(ph / S);
     if (low.width !== w || low.height !== h) { low.width = w; low.height = h; }
     lg.clearRect(0, 0, w, h);
-    const foot = Math.round((floorY - py) / S + h * 0.09), step = Math.min(26, w / n), seen = {};
+    const foot = v ? Math.round((footY - py) / S) : Math.round((floorY - py) / S + h * 0.09), step = Math.min(26, w / n), seen = {};
     list.forEach((d, i) => {
       const goal = (i - (n - 1) / 2) * step * S;      // in pixel dello schermo: non salta quando cambia la grandezza
       const x = seen[d.slot] = d.slot in xs ? xs[d.slot] + (goal - xs[d.slot]) * (1 - Math.exp(-dt * 6)) : goal;
@@ -105,15 +113,14 @@ const Scena = (() => {
   }
 
   // Insieme: la camera a tutto schermo e Otto davanti, su una pedana, dal lato libero (o.side: 1 destra, -1 sinistra).
-  // In verticale le misure lasciano liberi il 13% in alto e il 18% in basso, dove le storie di Instagram mettono nome e risposta.
   function drawTogether(g, fmt, o, dt) {
     const [W, H] = SIZES[fmt], v = fmt === 'v', vid = o.video, wide = vid && vid.videoWidth > vid.videoHeight;
     const names = o.names; o = Object.assign({}, o, { names: false });      // chi è chi si capisce dall'ordine: stanno in fila come voi
     // webcam larga in un video verticale: riempire tutto taglierebbe troppo, quindi sotto resta la pista
-    if (v && (wide || !vid)) { const floorY = drawRoom(g, [0, 0, W, H], o); if (vid) drawYou(g, [0, 0, W, floorY], o, true); }
+    if (v && (wide || !vid)) { const floorY = drawRoom(g, [0, 0, W, H], o, 0.63); if (vid) drawYou(g, [0, 0, W, floorY], o, true); }
     else drawYou(g, [0, 0, W, H], o, true);
     const list = [...o.dancers].sort((a, b) => a.x - b.x), n = Math.max(1, list.length), pal = PALS[o.genre] || PALS.pop;
-    const S = Math.floor(Math.min(v ? 17 : 18, n > 1 ? 11 : 99, W / (n * 21))), w = Math.ceil(W / S), h = Math.ceil(H / S), foot = Math.round(H * (v ? 0.79 : 0.9) / S);
+    const S = Math.floor(Math.min(v ? 15 : 17, n > 1 ? 11 : 99, W / (n * 21))), w = Math.ceil(W / S), h = Math.ceil(H / S), foot = Math.round((v ? FOOT_V : H * 0.8) / S);
     if (low.width !== w || low.height !== h) { low.width = w; low.height = h; }
     lg.clearRect(0, 0, w, h);
     const step = Math.min(24 * S, W / n), seen = {};
@@ -129,7 +136,7 @@ const Scena = (() => {
     xs = seen;
     g.imageSmoothingEnabled = false; g.drawImage(low, 0, 0, w, h, 0, 0, w * S, h * S);
     if (names) for (const d of list) tag(g, d.name.toUpperCase(), W / 2 + xs[d.slot], (foot + 5) * S, d.color, n > 3 && v ? 14 : 20);
-    if (logo.complete && logo.naturalWidth) { const lw = v ? 200 : 170; g.save(); g.imageSmoothingEnabled = true; g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowBlur = 14; g.drawImage(logo, W - lw - 24, v ? 176 : 20, lw, lw * logo.naturalHeight / logo.naturalWidth); g.restore(); }
+    drawLogo(g, W / 2, v ? SAFE : H - 8, v ? 96 : 76);
   }
 
   function draw(g, fmt, o) {
@@ -138,10 +145,10 @@ const Scena = (() => {
     if (g.canvas.width !== W || g.canvas.height !== H) { g.canvas.width = W; g.canvas.height = H; }
     g.fillStyle = '#0e0f11'; g.fillRect(0, 0, W, H);
     if (o.style === 'insieme') { drawTogether(g, fmt, o, dt); return; }
-    drawOtto(g, P.otto, o, dt);
+    drawOtto(g, P.otto, o, dt, fmt === 'v' ? FOOT_V + 10 : 0);
     if (P.inset) { const [x, y, w, h] = P.you; g.fillStyle = '#e3e3e5'; g.fillRect(x - 4, y - 4, w + 8, h + 8); }
     if (!P.inset || v) drawYou(g, P.you, o);
-    if (logo.complete && logo.naturalWidth) { const w = 170, hh = w * logo.naturalHeight / logo.naturalWidth; g.imageSmoothingEnabled = true; g.drawImage(logo, W - w - 18, P.otto[1] + 18, w, hh); }
+    drawLogo(g, P.otto[0] + P.otto[2] / 2, fmt === 'v' ? SAFE : H - 8, fmt === 'v' ? 96 : 70);
   }
   return { SIZES, draw, panels, reset() { xs = {}; } };
 })();

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- Otto Academy, sala allenamento: riprendi un passo, ritoccalo, insegnalo a Otto
-import * as Ripresa from './ripresa.js?v=32';
+import * as Ripresa from './ripresa.js?v=38';
 
 const KEY = 'otto.balli';
 const scena = $('scena'), cg = scena.getContext('2d');

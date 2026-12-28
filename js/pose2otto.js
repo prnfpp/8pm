@@ -52,13 +52,13 @@ const PoseMap = (() => {
   // calib: misure "da fermo", stimate sulla registrazione (mediana): altezza dei fianchi, lunghezza delle gambe, centro
   function calibrate(frames) {
     const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] || 0; };
-    const hipY = [], leg = [], cx = [], torso = [], shX = [], shY = [], shW = [];
+    const hipY = [], leg = [], cx = [], torso = [], shX = [], shY = [], shW = [], noY = [];
     for (const L of frames) {
       const hip = mid(L[LM.lHip], L[LM.rHip]), sh = mid(L[LM.lSh], L[LM.rSh]), ank = mid(L[LM.lAnk], L[LM.rAnk]);
       hipY.push(hip.y); leg.push(Math.max(1e-3, ank.y - hip.y)); cx.push(hip.x); torso.push(Math.max(1e-3, hip.y - sh.y));
-      shX.push(sh.x); shY.push(sh.y); shW.push(Math.max(1e-3, Math.hypot(L[LM.lSh].x - L[LM.rSh].x, L[LM.lSh].y - L[LM.rSh].y)));
+      shX.push(sh.x); shY.push(sh.y); noY.push(L[LM.nose].y); shW.push(Math.max(1e-3, Math.hypot(L[LM.lSh].x - L[LM.rSh].x, L[LM.lSh].y - L[LM.rSh].y)));
     }
-    return { hipY: med(hipY), leg: med(leg), cx: med(cx), torso: med(torso), shX: med(shX), shY: med(shY), shW: med(shW) };
+    return { hipY: med(hipY), leg: med(leg), cx: med(cx), torso: med(torso), shX: med(shX), shY: med(shY), shW: med(shW), noY: med(noY) };
   }
 
   // prev: la posa precedente, dal vivo; per le battute registrate non serve
@@ -77,8 +77,9 @@ const PoseMap = (() => {
     // gambe
     const hip = mid(lHip, rHip), lA = L[LM.lAnk], rA = L[LM.rAnk], leg = calib.leg || 0.4;
     const hipW = Math.max(1e-3, Math.abs(lHip.x - rHip.x));
-    // a mezzo busto su e giù si leggono dalle spalle
-    const drop = feet ? (hip.y - calib.hipY) / leg : (mid(lSh, rSh).y - calib.shY) / torso * 0.6;          // >0: fianchi più bassi del solito
+    // a mezzo busto su e giù si leggono da spalle e testa insieme: alzando le braccia salgono le spalle, ma non è un salto
+    const dSh = mid(lSh, rSh).y - calib.shY, dNo = L[LM.nose].y - calib.noY, both = dSh * dNo <= 0 ? 0 : Math.abs(dSh) < Math.abs(dNo) ? dSh : dNo;
+    const drop = feet ? (hip.y - calib.hipY) / leg : both / torso * 0.6;          // >0: fianchi più bassi del solito
     const lift = Math.abs(lA.y - rA.y) / leg;          // un piede alzato
     const width = Math.abs(lA.x - rA.x) / hipW;
     const crossed = (lA.x - rA.x) * (lHip.x - rHip.x) < 0;
