@@ -27,7 +27,9 @@ export function record(canvas, tap) {
       await ended;
       const raw = new Blob(chunks, { type: (rec.mimeType || mimeType || 'video/webm').split(';')[0] });
       if (!raw.size) throw new Error('nessun fotogramma registrato');
-      try { return await toMp4(raw); } catch (e) { console.warn('MP4 non riscritto:', e); return raw; }
+      // se la riscrittura si blocca si consegna il file com'è: meglio di niente
+      const tooLong = new Promise((_, no) => setTimeout(() => no(new Error('troppo lenta')), 20000));
+      try { return await Promise.race([toMp4(raw), tooLong]); } catch (e) { console.warn('MP4 non riscritto:', e); return raw; }
     },
   };
 }

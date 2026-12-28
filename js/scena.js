@@ -12,7 +12,7 @@ const Scena = (() => {
   const logo = new Image(); logo.src = 'academy.svg';
   let xs = {}, lastT = 0;
 
-  // disposizioni: "diviso" metà e metà; "gigante" Otto a tutto schermo, che si vede anche da lontano, e tu in un riquadro.
+  // disposizioni: "insieme" tu e Otto nella stessa inquadratura (drawTogether); "diviso" metà e metà; "gigante" Otto a tutto schermo, che si vede anche da lontano, e tu in un riquadro.
   // Il riquadro della camera prende la forma del video, così mostra tutto quello che la camera vede.
   function panels(fmt, style, aspect) {
     const [W, H] = SIZES[fmt], v = fmt === 'v';
@@ -32,11 +32,12 @@ const Scena = (() => {
   }
 
   // inquadratura ferma: niente zoom. Si riempie il riquadro solo se costa meno del 15% dell'immagine.
-  function drawYou(g, [px, py, pw, ph], o) {
+  // Con fill si riempie sempre, tagliando quello che avanza.
+  function drawYou(g, [px, py, pw, ph], o, fill) {
     const v = o.video, vw = v && v.videoWidth, vh = v && v.videoHeight;
     g.fillStyle = '#17181b'; g.fillRect(px, py, pw, ph);
     if (!vw || v.readyState < 2) return;
-    const aspect = vw / vh, fit = Math.min(pw / aspect, ph), cover = Math.max(pw / aspect, ph), s = Math.min(cover, fit * 1.18);
+    const aspect = vw / vh, fit = Math.min(pw / aspect, ph), cover = Math.max(pw / aspect, ph), s = fill ? cover : Math.min(cover, fit * 1.18);
     const x0 = px + (pw - aspect * s) / 2, y0 = py + (ph - s) / 2, X = x => x0 + x * s, Y = y => y0 + y * s;
     g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip();
     if (X(0) > px + 1 || Y(0) > py + 1) {        // il video non riempie il riquadro: dietro va una sua copia sfocata
@@ -103,11 +104,40 @@ const Scena = (() => {
     g.restore();
   }
 
+  // Insieme: la camera a tutto schermo e Otto davanti, su una pedana, dal lato libero (o.side: 1 destra, -1 sinistra).
+  // In verticale le misure lasciano liberi il 13% in alto e il 18% in basso, dove le storie di Instagram mettono nome e risposta.
+  function drawTogether(g, fmt, o, dt) {
+    const [W, H] = SIZES[fmt], v = fmt === 'v', vid = o.video, wide = vid && vid.videoWidth > vid.videoHeight;
+    const names = o.names; o = Object.assign({}, o, { names: false });      // chi è chi si capisce dall'ordine: stanno in fila come voi
+    // webcam larga in un video verticale: riempire tutto taglierebbe troppo, quindi sotto resta la pista
+    if (v && (wide || !vid)) { const floorY = drawRoom(g, [0, 0, W, H], o); if (vid) drawYou(g, [0, 0, W, floorY], o, true); }
+    else drawYou(g, [0, 0, W, H], o, true);
+    const list = [...o.dancers].sort((a, b) => a.x - b.x), n = Math.max(1, list.length), pal = PALS[o.genre] || PALS.pop;
+    const S = Math.floor(Math.min(v ? 17 : 18, n > 1 ? 11 : 99, W / (n * 21))), w = Math.ceil(W / S), h = Math.ceil(H / S), foot = Math.round(H * (v ? 0.79 : 0.9) / S);
+    if (low.width !== w || low.height !== h) { low.width = w; low.height = h; }
+    lg.clearRect(0, 0, w, h);
+    const step = Math.min(24 * S, W / n), seen = {};
+    for (const [i, d] of list.entries()) {
+      const goal = n === 1 ? o.side * (W / 2 - 11 * S) : (i - (n - 1) / 2) * step;
+      const x = seen[d.slot] = d.slot in xs ? xs[d.slot] + (goal - xs[d.slot]) * (1 - Math.exp(-dt * 4)) : goal, cx = Math.round(w / 2 + x / S);
+      // pedana: si accende sul battito
+      lg.fillStyle = '#120c1f'; lg.fillRect(cx - 10, foot - 1, 20, 4);
+      for (let k = 0; k < 6; k++) { lg.globalAlpha = (k + o.beat) % 2 ? 0.35 : 0.6 + 0.4 * o.hit; lg.fillStyle = pal[(k + o.beat) % 3]; lg.fillRect(cx - 9 + k * 3, foot, 3, 2); }
+      lg.globalAlpha = 1;
+      drawChar(lg, cx, foot - (d.pose.y || 0), Object.assign({}, d.pose, { sx: clamp(d.pose.sx || 0, -2, 2) }), d.look, o.t);
+    }
+    xs = seen;
+    g.imageSmoothingEnabled = false; g.drawImage(low, 0, 0, w, h, 0, 0, w * S, h * S);
+    if (names) for (const d of list) tag(g, d.name.toUpperCase(), W / 2 + xs[d.slot], (foot + 5) * S, d.color, n > 3 && v ? 14 : 20);
+    if (logo.complete && logo.naturalWidth) { const lw = v ? 200 : 170; g.save(); g.imageSmoothingEnabled = true; g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowBlur = 14; g.drawImage(logo, W - lw - 24, v ? 176 : 20, lw, lw * logo.naturalHeight / logo.naturalWidth); g.restore(); }
+  }
+
   function draw(g, fmt, o) {
     const [W, H] = SIZES[fmt], v = o.video, P = panels(fmt, o.style, v && v.videoWidth ? v.videoWidth / v.videoHeight : fmt === 'v' ? 0.75 : 16 / 9);
     const dt = clamp(o.t - lastT, 0, 0.2); lastT = o.t;
     if (g.canvas.width !== W || g.canvas.height !== H) { g.canvas.width = W; g.canvas.height = H; }
     g.fillStyle = '#0e0f11'; g.fillRect(0, 0, W, H);
+    if (o.style === 'insieme') { drawTogether(g, fmt, o, dt); return; }
     drawOtto(g, P.otto, o, dt);
     if (P.inset) { const [x, y, w, h] = P.you; g.fillStyle = '#e3e3e5'; g.fillRect(x - 4, y - 4, w + 8, h + 8); }
     if (!P.inset || v) drawYou(g, P.you, o);
