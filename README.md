@@ -58,10 +58,11 @@ Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [to
 
 ## Modalità
 
-- **Auto** (predefinita): pensata per DJ set e live. Orologio in silenzio, teatro con la classica. All'inizio Otto è in avventura finché non trova tempo e riff, poi sale sul palco e ci resta per build-up, break e drop. Dopo 60 s, o quando cambia canzone, fa un'uscita intera: una volta un viaggio che arriva a destinazione, una volta una passeggiata con un amico. Se in viaggio arriva un drop, atterra subito sul palco nel mondo dove stava andando. `?regia=vecchia` riporta la regia di prima, per confrontarle.
+- **Auto** (predefinita): pensata per DJ set e live. Orologio in silenzio, teatro con la classica, club con l'elettronica. All'inizio Otto è in avventura finché non trova tempo e riff, poi sale sul palco e ci resta per build-up, break e drop. Dopo 60 s, o quando cambia canzone, fa un'uscita intera: una volta un viaggio che arriva a destinazione, una volta una passeggiata con un amico. Se in viaggio arriva un drop, atterra subito sul palco nel mondo dove stava andando. `?regia=vecchia` riporta la regia di prima, per confrontarle.
 - **Orologio**: l'ora in cifre 8-bit bianche sopra un attraversamento pedonale. A ogni minuto Otto e tre amici attraversano e cambiano le cifre; allo scoccare dell'ora attraversa tutto il cast. Accanto, una clessidra che dura un'ora e allo scoccare dell'ora si capovolge. `?minuto=5` accelera il tempo per provarlo.
 - **Palco**: il personaggio è grande al centro e lo schermo pulsa con la cassa. Quando spariscono i bassi la tensione sale. Il conto alla rovescia 4-3-2-1 lo lancia chi suona, col tasto **C**: premuto a tempo parte da quel battito, e alla fine arriva il drop. Ripremuto, si annulla. Sul drop cambia il mondo di colpo. I lampi sono al massimo 3 al secondo.
 - **Teatro**: con la musica classica Otto dirige l'orchestra in frac. I gesti seguono il volume, non il battito: raccolti nel piano, larghi nel forte, mano sinistra in alto e lampadario acceso nei crescendo. Ogni strumento si muove con le sue note. Se è un valzer la platea diventa una sala da ballo con quattro coppie. Quando la musica tace: inchino, applausi e rose. In automatico entra solo se YAMNet riconosce la classica.
+- **Club**: con l'elettronica Otto sta in un capannone buio, con un muro di luce, laser, fumo e il pubblico in controluce. Niente scatta sul battito: luci e movimenti seguono l'intensità del suono, così un tempo perso o in levare non si vede. Nel build-up la sala si spegne piano, sul drop si riapre e cambia tinta. Nessun lampo.
 - **Avventura**: il personaggio viaggia tra 11 mondi con 7 mezzi, ~40 attività ed eventi a sorpresa. Balla quando sente riff, ritornelli e drop.
 
 Con la musica lenta (genere Lenta / Chill) Otto resta sobrio in tutte le viste: solo mosse morbide, niente lampi o drop automatici. Con `?cornice` fa così anche finché non ha riconosciuto il genere.
@@ -73,7 +74,7 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 | Tasto | Azione |
 |---|---|
 | F | schermo intero |
-| P | auto / palco / avventura / teatro / orologio |
+| P | auto / palco / avventura / teatro / club / orologio |
 | Invio | drop manuale |
 | C | conto alla rovescia 4-3-2-1 e drop |
 | Spazio | balla |
@@ -93,7 +94,8 @@ Nei mondi il cielo segue l'ora vera: alba, mattino, pomeriggio, tramonto, sera, 
 - `js/stage.js`: modalità palco.
 - `js/hourglass.js`: orologio con parata e clessidra da un'ora.
 - `js/teatro.js`: il teatro, con Otto direttore, l'orchestra, il pubblico e le coppie del valzer.
-- `js/auto.js`: regia automatica tra orologio, avventura, palco e teatro.
+- `js/club.js`: il club, per l'elettronica.
+- `js/auto.js`: regia automatica tra orologio, avventura, palco, teatro e club.
 - `js/cornice.js`, `sw.js`: modalità cornice (`?cornice`): solo schermo, ascolto automatico, sito in cache per l'uso senza rete.
 - `yamnet/`: motore MediaPipe Tasks Audio 1.5.0 e modello YAMNet, di Google (licenza Apache 2.0).
 - `js/director.js`, `js/game.js`: regia e motore dell'avventura.

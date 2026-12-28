@@ -1,6 +1,6 @@
 'use strict';
 // ---------------------------------------------------------------- regia automatica della cornice
-// Quattro viste: orologio (standby), avventura, palco, teatro (la classica: Otto dirige, js/teatro.js).
+// Cinque viste: orologio (standby), avventura, palco, teatro (la classica: Otto dirige, js/teatro.js), club (l'elettronica, js/club.js).
 // - Niente musica: orologio. Si sveglia quando YAMNet riconosce la musica (anche senza cassa) o quando l'analisi
 //   aggancia un ritmo che per YAMNet può essere musica: voce e brusio non bastano. Senza YAMNet conta solo il ritmo.
 // - Avventura all'inizio, mentre cerca tempo e riff. Poi il palco: build-up, break e drop si vedono tutti lì.
@@ -8,7 +8,7 @@
 // - Un drop durante l'uscita non aspetta: Otto atterra subito sul palco, nel mondo dove stava andando.
 // La regia di prima è in js/auto-vecchia.js e si prova con ?regia=vecchia: si può cancellare quando non serve più il confronto.
 const Auto = {
-  pref: 'auto',                 // auto | stage | adventure | theatre | clock (gli ultimi quattro sono manuali)
+  pref: 'auto',                 // auto | stage | adventure | theatre | club | clock (tutti tranne auto sono manuali)
   view: 'clock', since: 0, reason: 'standby',
   lockedT: 0, lockT: 0, foundRiff: false, changeUntil: 0, coolUntil: 0, waitT: 0, friend: false, outings: 0,
   fullTrips: true,              // i viaggi li decide la regia (js/director.js)
@@ -34,7 +34,8 @@ const Auto = {
     this.view = view; this.since = this.now(); this.reason = reason; this.waitT = 0; this.friend = false;
     if (view === 'clock') Hourglass.reset();
     else if (view === 'theatre') { Stage.on = false; Teatro.enter(); }
-    else if (was === 'clock' || was === 'theatre' || (view === 'stage') !== Stage.on) setMode(view === 'stage');
+    else if (view === 'club') { setMode(false); Club.enter(); }
+    else if (was === 'clock' || was === 'theatre' || was === 'club' || (view === 'stage') !== Stage.on) setMode(view === 'stage');
     this.label();
     Ears.LOG.push({ ev: 'view', view, reason, t: +Ears.vtime().toFixed(2) });
   },
@@ -45,10 +46,10 @@ const Auto = {
     else this.show(p, 'manuale');
     this.label();
   },
-  cycle() { const o = ['auto', 'stage', 'adventure', 'theatre', 'clock']; this.setPref(o[(o.indexOf(this.pref) + 1) % o.length]); },
+  cycle() { const o = ['auto', 'stage', 'adventure', 'theatre', 'club', 'clock']; this.setPref(o[(o.indexOf(this.pref) + 1) % o.length]); },
   label() {
     $('clockLogo').hidden = this.view !== 'clock';
-    const n = { stage: 'PALCO', adventure: 'AVVENTURA', theatre: 'TEATRO', clock: 'OROLOGIO' };
+    const n = { stage: 'PALCO', adventure: 'AVVENTURA', theatre: 'TEATRO', club: 'CLUB', clock: 'OROLOGIO' };
     $('btnMode').textContent = this.pref === 'auto' ? `AUTO: ${n[this.view]}` : `MODALITÀ: ${n[this.pref]}`;
   },
 
@@ -74,6 +75,11 @@ const Auto = {
     // si esce quando la musica che suona è di sicuro un'altra cosa
     if (S.scene === 'teatro') return this.show('theatre', 'classica');
     if (this.view === 'theatre' && (S.quietFor > 0 || !S.genre || !this.heard())) return;
+
+    // club: l'elettronica sta tutta qui, anche senza un tempo sicuro, perché la scena non balla sul battito.
+    // Si esce quando il genere diventa un altro; tra un brano e l'altro il genere manca per qualche secondo, e si resta
+    if (S.genre === 'elettronica' && this.heard()) return this.show('club', 'elettronica');
+    if (this.view === 'club' && (S.quietFor > 0 || !S.genre || S.genre === 'elettronica' || !this.heard())) return;
 
     const age = t - this.since;
     if (this.view === 'stage') {
@@ -125,7 +131,7 @@ const Auto = {
     this.foundRiff = true;
     if (sober() && src !== 'manuale') return;          // un lento non ha drop: è un contrabbasso che rientra
     this.changeUntil = 0; this.coolUntil = 0;
-    if (this.pref !== 'auto' || this.view === 'clock' || this.view === 'theatre') return;
+    if (this.pref !== 'auto' || this.view === 'clock' || this.view === 'theatre' || this.view === 'club') return;
     if (this.view !== 'stage') { const dest = Director.trans && Director.trans.dest; this.show('stage', 'drop'); Stage.drop(src, dest); }
   },
 };

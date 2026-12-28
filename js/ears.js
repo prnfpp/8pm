@@ -46,7 +46,7 @@ const Ears = (() => {
     scene: null, waltz: false,   // sempre da YAMNet: 'teatro' per la classica; e se il ritmo è in 3/4
   };
   // parametri tarati sul banco di prova (tools/bench)
-  const TUNE = { neural: true, learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5, voiceGate: true, hit: 0.6 };   // voiceGate: false dove si sa già che c'è musica (scuola)
+  const TUNE = { neural: true, learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5, voiceGate: true, hit: 0.6, clap: 1.5, half: 1.15 };   // voiceGate: false dove si sa già che c'è musica (scuola)
   const LOG = [];
   const handlers = {};
   const on = (ev, fn) => (handlers[ev] = handlers[ev] || []).push(fn);
@@ -59,14 +59,14 @@ const Ears = (() => {
   let ctx = null, input = null, analyser = null, node = null, stream = null, srcNode = null, demo = null;
   let fd = null, binHz = 0, chMap = null, chLo = 0, chHi = 0, eqMap = null, flLo = 0, flHi = 0;
   // anelli dell'inviluppo
-  const tnov = new Float32Array(N), lowN = new Float32Array(N), snN = new Float32Array(N), midN = new Float32Array(N), hiN = new Float32Array(N);
+  const tnov = new Float32Array(N), lowN = new Float32Array(N), snN = new Float32Array(N), midN = new Float32Array(N), hiN = new Float32Array(N), punch = new Float32Array(N);
   const eR = [0, 1, 2, 3, 4].map(() => new Float32Array(N)); const tR = new Float64Array(N);
   let w = 0, filled = 0, hops = 0, ref = 0, lvl = 0;   // ref: livello medio della musica (media lenta, ~20 s)
   let neuro = null, track = null, slow = 0, hopT = 0;   // rete neurale: calcolo, inseguitore del tempo, livello medio
   let pend = [], mq = 0, dis = 0, qH = 0, nq = 0, classic = false;                // battiti da confrontare con la rete, qualità media, disaccordo
   let ext = null, hand = false, todo = [];              // clock MIDI, "uno" dato a mano, battiti da analizzare
   let auto = 1, env = 0;       // volume automatico e picco recente del livello
-  const prevC = new Float32Array(5);
+  const prevC = new Float32Array(5), prevE = [0, 0];
   const od = [0, 1, 2, 3, 4].map(() => ({ m: 0, v: 0.01, last: -1, hit: false }));
   const counts = { voc: 0, hat: 0, all: 0 }; const rates = { voc: 0, hat: 0, all: 0 };
   // tempo e orologio
@@ -202,6 +202,7 @@ const Ears = (() => {
     const nv = [0, 0, 0, 0, 0];
     for (let b = 0; b < 5; b++) { const c = Math.log1p(800 * e[b]); nv[b] = Math.max(0, c - prevC[b]); prevC[b] = c; }
     tnov[w] = nv[1] + 0.6 * nv[2] + 0.5 * nv[4];     // cassa + rullante + charleston, niente voce
+    punch[w] = Math.max(0, e[1] - prevE[0]) + TUNE.clap * Math.max(0, e[3] - prevE[1]); prevE[0] = e[1]; prevE[1] = e[3];   // forza vera del colpo, senza compressione
     lowN[w] = nv[1]; snN[w] = nv[2] + nv[4]; midN[w] = nv[3]; hiN[w] = nv[4];
     for (let b = 0; b < 5; b++) eR[b][w] = e[b] * e[b];
     tR[w] = t; w = (w + 1) % N; if (filled < N) filled++;
@@ -393,6 +394,12 @@ const Ears = (() => {
         s += Math.max(get(pos), 0.8 * get(pos + 1), pos > 0 ? 0.8 * get(pos - 1) : 0) * (1 - k * 0.1);
       }
       if (s > best) { best = s; bo = o; }
+    }
+    // battito o levare? Basso e charleston in levare, compressi, pesano quanto la cassa: decide la forza vera dei colpi su 8 battiti
+    if (TUNE.half) {
+      const force = o => { let s = 0; for (let k = 0; k < 8; k++) { const p = Math.round(o + k * Ls); if (p + 3 >= filled) break; for (let j = -3; j <= 3; j++) if (p + j >= 0) s += punch[((w - 1 - p - j) % N + N) % N]; } return s; };
+      const o2 = bo >= Ls / 2 ? bo - Ls / 2 : bo + Ls / 2;
+      if (force(o2) > TUNE.half * force(bo)) bo = o2;
     }
     const lastBeat = tR[(w - 1 + N) % N] - bo * 0.01;
     if (hard) { next = lastBeat + P; while (next < t) next += P; return; }

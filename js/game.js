@@ -21,7 +21,8 @@ const Clock = {
   },
 };
 const inTeatro = () => typeof Auto !== 'undefined' && Auto.view === 'theatre';
-function beatAny(inBar) { Stage.track(inBar); if (inTeatro()) return Teatro.onBeat(inBar); if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
+const inClub = () => typeof Auto !== 'undefined' && Auto.view === 'club';
+function beatAny(inBar) { Stage.track(inBar); if (inTeatro()) return Teatro.onBeat(inBar); if (inClub()) return; if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
 
 // ---------------------------------------------------------------- stato del gioco
 const Game = {
@@ -368,10 +369,10 @@ window.Game = Game;
 Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBar); });
 // la regia sta per portare Otto sul palco (la regia vecchia non lo dice)
 const sale = () => Auto.goingToStage && Auto.goingToStage();
-Ears.on('riff', d => sale() || Director.requestDance('riff', d.bars));
-Ears.on('return', d => sale() || Director.requestDance('return', d.bars));
-Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.armed = false; Stage.tension = 0; Stage.buildBeat = -1; if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); if (Auto.takesDrop && Auto.takesDrop()) return; Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
-Ears.on('surge', d => inTeatro() ? null : Stage.on ? Stage.surge() : sale() || Director.requestDance('surge', d.bars));
+Ears.on('riff', d => inClub() || sale() || Director.requestDance('riff', d.bars));
+Ears.on('return', d => inClub() || sale() || Director.requestDance('return', d.bars));
+Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.armed = false; Stage.tension = 0; Stage.buildBeat = -1; if (inClub()) return Club.drop(); if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); if (Auto.takesDrop && Auto.takesDrop()) return; Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
+Ears.on('surge', d => inTeatro() || inClub() ? null : Stage.on ? Stage.surge() : sale() || Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => { if (!sober()) Game.buildup(); });
 Ears.on('silence', () => { Stage.count = 0; Stage.armed = false; Director.onSilence(); });
 Ears.on('lock', d => { setStatus(`Ritmo agganciato: ${d.bpm} BPM.`); Director.onLock(false); });
@@ -401,7 +402,7 @@ function updateDom(t) {
   const S = Ears.S;
   $('bpm').textContent = S.locked ? Math.round(S.bpm) : (S.running ? '…' : '--');
   const Wd = WORLDS[Game.worldId], v = Game.visit;
-  $('place').textContent = Auto.view === 'theatre' ? (S.waltz ? 'Sala da ballo' : 'Teatro') : Director.trans && Director.trans.stage === 'travel' ? `in ${VEHICLES[Director.trans.via].name}` : (Wd ? Wd.name : '--');
+  $('place').textContent = Auto.view === 'theatre' ? (S.waltz ? 'Sala da ballo' : 'Teatro') : Auto.view === 'club' ? 'Club' : Director.trans && Director.trans.stage === 'travel' ? `in ${VEHICLES[Director.trans.via].name}` : (Wd ? Wd.name : '--');
   $('coins').textContent = Game.collected;
   $('lvl').style.width = (clamp(1 + Math.log10(S.rms / 0.3 + 1e-9) / 2.5) * 100).toFixed(0) + '%';
   if (S.mode === 'mic' && !S.locked && !Midi.state().receiving && Auto.view === 'clock') setStatus(micStatus(S));
@@ -467,9 +468,9 @@ Ears.on('ended', d => { Clock.fNext = 0; Director.init(); $('overlay').style.dis
 document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => begin('demo', b.dataset.demo));
 $('btnStop').onclick = () => { Ears.stop(); Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus('Fermato.'); };
 $('btnNew').onclick = () => { Game.look = randomLook(); Game.burst(CX, GROUND - 10, ['#ffffff'], 20, 30); Game.emote('!'); };
-$('btnDance').onclick = () => Stage.on ? Stage.newRoutine('drop') : Director.requestDance('manual', 4);
-$('btnTrip').onclick = () => { if (Stage.on) Stage.cut(false); else if (!Director.trans) Director.depart(); };
-$('btnDrop').onclick = () => Stage.on ? Stage.drop('manuale') : Auto.takesDrop && Auto.pref === 'auto' && Auto.view === 'adventure' ? Auto.onDrop('manuale') : Director.requestDance('drop', 8);
+$('btnDance').onclick = () => inClub() ? Club.drop() : Stage.on ? Stage.newRoutine('drop') : Director.requestDance('manual', 4);
+$('btnTrip').onclick = () => { if (inClub()) Club.next(); else if (Stage.on) Stage.cut(false); else if (!Director.trans) Director.depart(); };
+$('btnDrop').onclick = () => inClub() ? Club.drop() : Stage.on ? Stage.drop('manuale') : Auto.takesDrop && Auto.pref === 'auto' && Auto.view === 'adventure' ? Auto.onDrop('manuale') : Director.requestDance('drop', 8);
 $('btnCount').onclick = () => Stage.startCount();
 function setMode(stage) {
   Stage.on = stage; Friends.reset();
@@ -542,6 +543,7 @@ function frame() {
     Ears.tick(); Auto.tick(dt);
     if (Auto.view === 'clock') { Hourglass.update(dt); Hourglass.render(g); }
     else if (Auto.view === 'theatre') { Clock.update(t); Teatro.update(dt); Teatro.render(g); }
+    else if (Auto.view === 'club') { Clock.update(t); Club.update(dt); Club.render(g); Stage.drawCount(); }
     else { Clock.update(t); Game.update(t, dt); Game.render(t); }
     updateDom(t);
   }
