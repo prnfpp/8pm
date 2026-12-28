@@ -105,6 +105,13 @@ const PoseMap = (() => {
     return pose;
   }
 
-  return { LM, toOtto, calibrate, templates: () => (T = T || templates()) };
+  // un salto dura poco: chi resta più in alto si è alzato o avvicinato, e Otto torna con i piedi per terra
+  function land(k, t) {
+    if (!k.pose.y) { k.airT = 0; return; }
+    k.airT = k.airT || t;
+    if (t - k.airT > 0.6) { delete k.pose.y; k.pose.l = 'stand'; }
+  }
+
+  return { LM, toOtto, land, calibrate, templates: () => (T = T || templates()) };
 })();
 if (typeof module !== 'undefined') module.exports = PoseMap;

@@ -161,13 +161,19 @@ const Ears = (() => {
     ctx = null; srcNode = null; node = null; analyser = null; neuro = null; track = null; S.running = false; S.mode = null; ref = 0; lvl = 0; auto = 1; env = 0; S.deadFor = 0; S.device = ''; resetSong();
   }
 
+  const TAP_LEVEL = 0.05;      // livello a cui portare il microfono prima del compressore
   // il suono da mettere in una clip video (scuola di ballo): dal microfono si alza e si comprime, da un file passa com'è
   function tap() {
     if (!ctx || !srcNode) return null;
-    const dest = ctx.createMediaStreamDestination(), from = srcNode, nodes = [];
-    if (S.mode === 'mic') { const g = ctx.createGain(); g.gain.value = 1.5; nodes.push(g, ctx.createDynamicsCompressor()); }
+    const dest = ctx.createMediaStreamDestination(), from = srcNode, nodes = []; let timer = 0;
+    if (S.mode === 'mic') {
+      // il microfono sente piano la musica di una stanza: il volume segue il livello vero, piano piano, fino a +30 dB
+      const c = ctx, g = c.createGain(), level = () => clamp(TAP_LEVEL * S.sens * auto / Math.max(env, 1e-6), 1, 32);
+      g.gain.value = level(); timer = setInterval(() => g.gain.setTargetAtTime(level(), c.currentTime, 1.5), 500);
+      nodes.push(g, c.createDynamicsCompressor());
+    }
     let prev = from; for (const n of nodes) { prev.connect(n); prev = n; } prev.connect(dest);
-    return { stream: dest.stream, close() { try { from.disconnect(nodes[0] || dest); } catch (e) {} } };
+    return { stream: dest.stream, close() { clearInterval(timer); try { from.disconnect(nodes[0] || dest); } catch (e) {} } };
   }
 
   function setSens(v) { S.sens = v; if (S.mode === 'mic' && input) input.gain.value = v * auto; }

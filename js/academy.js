@@ -75,7 +75,7 @@ function found(list, t) {
   const vis = people.update(list.map(L => Persone.normalize(L, aspect, mirror)), t, state === 'rec');
   let hands = false;
   for (const k of vis) if (k.seen === t) {
-    k.pose = PoseMap.toOtto(k.L, PoseMap.calibrate(k.hist), k.pose, { half, energy: k.energy });
+    k.pose = PoseMap.toOtto(k.L, PoseMap.calibrate(k.hist), k.pose, { half, energy: k.energy }); PoseMap.land(k, t);
     const L = k.L, up = i => L[i].v > 0.4 && L[i].y < L[0].y - k.b.size * 0.15;
     if (up(15) && up(16)) hands = true;
   }
