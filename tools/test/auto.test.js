@@ -23,11 +23,11 @@ function setup() {
     Stage: { on: false, bar: 0, dropUntil: 0, drop(src, dest) { env.dest = dest; } },
     Director: { trans: null, dance: null, pending: null, world: 'bologna', bar: 0, chapterStart: 0, now: () => env.now, barsFor: s => s / 2, depart() { env.trips++; this.trans = { dest: 'marte' }; } },
     Friends: { cur: null, meet(id) { this.cur = { id }; } }, trips: 0,
-    Hourglass: { reset() {} }, Teatro: { enter() {} },
+    Hourglass: { reset() {} }, Teatro: { enter() {} }, Club: { enter() {} },
     btn: { textContent: '' },
   };
   const sb = {
-    Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Teatro: env.Teatro, Director: env.Director, Friends: env.Friends, castOf: () => ['bruna'], pick: a => a[0], Math,
+    Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Teatro: env.Teatro, Club: env.Club, Director: env.Director, Friends: env.Friends, castOf: () => ['bruna'], pick: a => a[0], Math,
     performance: { now: () => env.now * 1000 },
     $: () => env.btn,
     sober: () => env.Ears.S.genre === 'chill',
@@ -150,7 +150,7 @@ test('la classica porta in teatro, ci resta tra un pezzo e l\'altro e ignora i d
 });
 
 test('nel chill un drop non porta sul palco, con gli altri generi sì', () => {
-  for (const [genre, view] of [['chill', 'adventure'], ['elettronica', 'stage']]) {
+  for (const [genre, view] of [['chill', 'adventure'], ['funk', 'stage']]) {
     const { A, S, run, music, emit } = setup();
     S.genre = genre;
     run(4, music);
@@ -194,7 +194,7 @@ test('un viaggio che non finisce mai non blocca la regia', () => {
 });
 
 test('il drop in viaggio porta sul palco nel mondo di arrivo; nel lento il viaggio continua', () => {
-  for (const [genre, view, dest] of [['elettronica', 'stage', 'marte'], ['chill', 'adventure', undefined]]) {
+  for (const [genre, view, dest] of [['funk', 'stage', 'marte'], ['chill', 'adventure', undefined]]) {
     const { A, S, env, run, music, emit } = onStage();
     S.genre = genre; run(62, music); emit('drop', {});
     assert.strictEqual(A.view, view); assert.strictEqual(env.dest, dest);
@@ -217,4 +217,15 @@ test('i cambi di genere non fanno ballare le viste e non azzerano il riff', () =
   assert.strictEqual(A.reason, 'cambio canzone/tempo');
   env.Director.trans = null; run(15, music);
   assert.strictEqual(A.view, 'stage', 'finita l\'uscita torna subito, senza cercare di nuovo il riff');
+});
+
+test('l\'elettronica porta al club anche senza un tempo sicuro, ci resta sui drop e tra un brano e l\'altro', () => {
+  const { A, S, run, music, quiet, emit } = setup();
+  const techno = () => { S.quietFor = 0; S.isMusic = true; S.music = 0.9; S.genre = 'elettronica'; S.locked = S.musical = false; };
+  run(8, techno); assert.strictEqual(A.view, 'club');
+  emit('drop', {}); run(120, techno); assert.strictEqual(A.view, 'club');
+  const pause = () => { quiet(); S.isMusic = false; S.genre = null; };
+  run(8, pause); assert.strictEqual(A.view, 'club');
+  run(3, () => { music(); S.isMusic = true; S.genre = 'funk'; }); assert.notStrictEqual(A.view, 'club', 'con un altro genere si esce');
+  run(8, techno); run(25, pause); assert.strictEqual(A.view, 'clock');
 });

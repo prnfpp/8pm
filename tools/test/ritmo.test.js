@@ -94,3 +94,11 @@ test('se la rete e l\'analisi classica sentono il battito in due punti diversi, 
   const b = r.beats.filter(x => x.t > 30); assert.ok(b.length > 25);
   for (const x of b) assert.ok(Math.abs((x.t % P) - P / 2) < 0.06, `battito a ${x.t}`);
 });
+
+test('cassa in battere e basso in levare: anche l\'analisi classica conta sulla cassa', async () => {
+  const P = 60 / 126, s = beat(126, 32);
+  for (let i = 0; i < s.x.length; i++) { const t = i / sr, k = (t + P / 2) % P; s.x[i] += 0.17 * Math.sin(2 * Math.PI * 55 * t) * Math.exp(-k * 8) + 0.1 * noise() * Math.exp(-k * 14); }
+  const r = await run(s, { noTick: true, hook: E => { E.TUNE.neural = false; } }), b = r.beats.filter(x => x.t > 15);
+  assert.ok(b.length > 25); const ok = b.filter(x => { const q = x.t / P; return Math.abs(q - Math.round(q)) < 0.17; }).length;
+  assert.ok(ok / b.length > 0.9, `sulla cassa ${ok} su ${b.length}`);
+});
