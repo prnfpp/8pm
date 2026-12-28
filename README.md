@@ -35,10 +35,11 @@ All'ingresso (`academy.html`) si sceglie perché si registra: condividere il pro
 
 **Condividi il tuo ballo** (`academy.html`) è per divertirsi e condividere. Riconosce fino a quattro persone: la prima è Otto, le altre sono i suoi amici, e ognuna ritrova il suo personaggio se rientra entro 5 secondi.
 
+- **In quanti si balla:** si parte da soli; il pulsante **DA SOLO** passa a 2, 3 o 4 persone. Va detto perché da vicino MediaPipe può vedere la stessa persona più volte. L'installazione parte da 4.
 - **Basta il busto:** se le gambe non si vedono, quelle di Otto vanno a tempo da sole quando ti muovi; abbassarsi e saltare si leggono dalle spalle.
 - **Inquadratura ferma e larga:** nessuno zoom, e la vista più ampia che la camera concede (ultragrandangolo dove il browser lo permette).
 - **Senza toccare lo schermo:** mani in alto per poco più di un secondo e parte il conto alla rovescia; la registrazione si ferma da sola dopo 15, 30 o 60 secondi.
-- **Il video:** verticale (720x1280, il formato delle storie) o orizzontale (1280x720). Di partenza tu e Otto siete nella stessa inquadratura; in alternativa metà e metà, o Otto gigante. La musica è quella sentita dal microfono. Esce in MP4 dove il browser sa scriverlo (`js/clip.js`), altrimenti in WebM. Si scarica da solo; su iPhone si salva in Foto con un tocco. Gli ultimi cinque restano nel browser, in "I tuoi video". Le immagini non lasciano il dispositivo.
+- **Il video:** verticale (720x1280, il formato delle storie, con Otto e il logo sopra la barra di risposta) o orizzontale (1280x720). Di partenza tu e Otto siete nella stessa inquadratura; in alternativa metà e metà, o Otto gigante. La musica è quella sentita dal microfono. Esce in MP4 dove il browser sa scriverlo (`js/clip.js`), altrimenti in WebM. Si scarica da solo; su iPhone si salva in Foto con un tocco. Gli ultimi cinque restano nel browser, in "I tuoi video". Le immagini non lasciano il dispositivo.
 - **Installazione:** con `academy.html?installazione` va a schermo intero e dopo ogni video torna da sola alla sala.
 
 **Insegna un passo a Otto** (`scuola.html`) insegna i passi a Otto e a 8PM, una persona alla volta, dalla webcam o da un video. MediaPipe Pose trova i punti del corpo, l'analisi audio trova battiti e "uno", e ogni mezzo battito diventa la posa di Otto più vicina. Poi puoi correggere le pose a mano, spostare il tempo, scegliere le battute e salvarle con un genere: Otto le usa nei suoi balli.

@@ -22,6 +22,8 @@ const Persone = (() => {
 
   function create(max = 4) {
     let tracks = [];
+    // in quanti si balla: chi è di troppo esce subito
+    function limit(n) { max = n; tracks = tracks.filter(k => k.slot < n); }
     const slotted = () => tracks.filter(k => k.slot >= 0);
     function update(list, t, locked = false) {
       // la stessa persona trovata due volte conta una volta
@@ -31,8 +33,8 @@ const Persone = (() => {
         const b = body(L), near = tracks.filter(k => k.slot >= 0 && t - k.seen < 0.5).map(k => Math.hypot(k.b.x - b.x, k.b.y - b.y) / k.b.size + Math.abs(Math.log(k.b.size / b.size)));
         return { L, b, near: Math.min(9, ...near), big: b.size * L.slice(0, 17).reduce((s, p) => s + p.v, 0) };
       }).sort((a, b) => a.near - b.near || b.big - a.big);
-      const dets = [], gap = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-      for (const d of all) if (!dets.some(o => gap(o.b, d.b) < 0.35 * Math.min(o.b.size, d.b.size) || gap(o.L[0], d.L[0]) < 0.3 * Math.max(o.b.size, d.b.size))) dets.push(d);
+      const one = max === 1, dets = [], gap = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+      for (const d of one ? all.slice(0, 1) : all) if (!dets.some(o => gap(o.b, d.b) < 0.35 * Math.min(o.b.size, d.b.size) || gap(o.L[0], d.L[0]) < 0.3 * Math.max(o.b.size, d.b.size))) dets.push(d);
 
       const pairs = [];
       for (const k of tracks) for (const d of dets) {
@@ -74,7 +76,7 @@ const Persone = (() => {
       return visible(t);
     }
     function visible(t) { return slotted().filter(k => t - k.seen < VISIBLE).sort((a, b) => a.slot - b.slot); }
-    return { update, visible, reset() { tracks = []; } };
+    return { update, visible, limit, reset() { tracks = []; } };
   }
   return { create, normalize, body };
 })();
