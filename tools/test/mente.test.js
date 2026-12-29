@@ -56,3 +56,12 @@ test('il metro distingue il 3/4 dal 4/4', () => {
   assert.ok(passo(4, 124) < 0 && passo(4, 150) < 0, 'quattro quarti');
   assert.strictEqual(creaMetro(22050).value(), 0);
 });
+
+test('la scena rap entra col rap che dura, regge i dubbi e lascia il posto alla classica', () => {
+  const w = (a, b) => Array.from({ length: 521 }, (_, i) => i === 0 ? a : i === 1 ? b : 0);
+  const M = creaMente({ classi: ['classica', 'hiphop', 'rock'], ballo: ['chill', 'hiphop', 'rock'], b: [0, 0, 0], w: [w(1, -1), w(-1, 1), w(0, 0)] });
+  const p = (n, c, h) => { let r; for (let i = 0; i < n; i++) { const s = punti(0.95); s[0] = c; s[1] = h; r = M.push(s).scene; } return r; };
+  assert.strictEqual(p(9, 0.01, 0.99), null); assert.strictEqual(p(5, 0.01, 0.99), 'rap');
+  assert.strictEqual(p(10, 0.5, 0.5), 'rap', 'un terzo di probabilità basta per restare');
+  assert.strictEqual(p(5, 0.99, 0.01), 'rap', 'non cambia di colpo'); assert.strictEqual(p(14, 0.99, 0.01), 'teatro');
+});

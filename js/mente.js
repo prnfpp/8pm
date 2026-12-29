@@ -8,10 +8,11 @@ function creaMente(pesi) {
   const MUSIC = 132, SHORT = 5, LONG = 10;     // "Music" tra le classi; secondi per dire se è musica, e per il genere
   const ON = 0.5, OFF = 0.25, HOLD = 3;        // per svegliarsi: media sopra ON per 3 s di fila; per smettere: sotto OFF
   const CLASSIC = 0.4, STAY = 0.1, SCENE = 4;  // in teatro: "classica" sopra CLASSIC per 4 s di fila; si esce sotto STAY per 6 s (soglia_scena.py)
-  let logits = [], music = [], held = 0, isMusic = false, scene = null, sceneN = 0;
+  const RAP = 0.4, RAP_STAY = 0.15;            // rap: stesso conto. Una soglia più alta ne perderebbe troppi (soglia_rap.py)
+  let logits = [], music = [], held = 0, isMusic = false, scene = null, wanted = null, sceneN = 0;
   const logit = v => { const p = Math.min(0.9999, Math.max(1e-4, v)); return Math.log(p / (1 - p)); };
   return {
-    reset() { logits = []; music = []; held = 0; isMusic = false; scene = null; sceneN = 0; },
+    reset() { logits = []; music = []; held = 0; isMusic = false; scene = null; wanted = null; sceneN = 0; },
     push(s) {
       const L = new Float32Array(s.length); for (let i = 0; i < L.length; i++) L[i] = logit(s[i]);
       logits.push(L); if (logits.length > LONG) logits.shift();
@@ -23,9 +24,10 @@ function creaMente(pesi) {
       const z = pesi.b.map((b, c) => { const w = pesi.w[c]; let v = b; for (let i = 0; i < w.length; i++) { let a = 0; for (const l of logits) a += l[i]; v += w[i] * a / logits.length; } return v; });
       const top = Math.max(...z), e = z.map(v => Math.exp(v - top)), sum = e.reduce((a, b) => a + b, 0), genres = {}, fine = {};
       e.forEach((v, c) => { genres[pesi.ballo[c]] = (genres[pesi.ballo[c]] || 0) + v / sum; fine[pesi.classi[c]] = v / sum; });
-      const cl = fine.classica || 0;
-      sceneN = isMusic && logits.length >= 8 && (scene ? cl < STAY : cl > CLASSIC) ? sceneN + 1 : 0;
-      if (sceneN >= (scene ? 6 : SCENE)) { scene = scene ? null : 'teatro'; sceneN = 0; }
+      const cl = fine.classica || 0, hh = genres.hiphop || 0, want = cl > CLASSIC ? 'teatro' : hh > RAP ? 'rap' : null;
+      if (!scene && want !== wanted) { wanted = want; sceneN = 0; }
+      sceneN = isMusic && logits.length >= 8 && (scene ? (scene === 'rap' ? hh < RAP_STAY : cl < STAY) : want) ? sceneN + 1 : 0;
+      if (sceneN >= (scene ? 6 : SCENE)) { scene = scene ? null : want; wanted = null; sceneN = 0; }
       return { scene, music: m, isMusic, genres, fine, n: logits.length };
     },
   };
@@ -102,7 +104,7 @@ const Mente = typeof Worker === 'undefined' || typeof Ears === 'undefined' ? nul
   }
   // il 3/4 si cerca solo in teatro, ogni 3 s; due giudizi di fila per cambiare
   function valzer() {
-    if (!Ears.S.scene) { waltz = false; waltzN = 0; } else if (metro && performance.now() - metroAt > 3000) {
+    if (Ears.S.scene !== 'teatro') { waltz = false; waltzN = 0; } else if (metro && performance.now() - metroAt > 3000) {
       metroAt = performance.now(); const v = M.meter = metro.value();
       waltzN = (waltz ? v < -0.02 : v > 0.03) ? waltzN + 1 : 0;
       if (waltzN >= 2) { waltz = !waltz; waltzN = 0; }

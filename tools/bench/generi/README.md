@@ -107,6 +107,22 @@ Quando entrare (`soglia_scena.py`, verifica incrociata, ascolto mic): probabilit
 - Limite del metro: una batteria sintetica in 4/4 perfettamente regolare a 90 BPM viene presa per 3/4. Per questo si usa solo in teatro.
 - Pagina intera in Chromium: classica 6 su 6 in teatro (4 entro 13 s, le altre a 25 e 30 s), valzer da ballo 6 su 6 (coppie in 4), jazz 1 su 2, parlato 0 su 2; techno, house, rock e pop 0 su 8 (con l'uscita a 0,2, che non cambia l'ingresso).
 
+### 9. Il rap
+
+`soglia_rap.py`: verifica incrociata su GTZAN e FMA, ascolto mic, allenando su pulito e mic (senza Ballroom né brusio, quindi non identico ai pesi della pagina).
+
+| | GTZAN | FMA |
+|---|---|---|
+| Rap riconosciuto sul brano intero | 77% di 100 | 56% di 50 |
+| Altri generi presi per rap | 18 su 899 | 20 su 777 |
+| **Entra sopra 0,4 per 4 s**: trova / falsi | 78% / 20 | 48% / 15 |
+| Entra sopra 0,5 | 71% / 13 | 32% / 9 |
+| Entra sopra 0,7 | 39% / 2 | 20% / 4 |
+
+- Alzare la soglia toglie pochi falsi e molti brani giusti: resta 0,4. I falsi vengono soprattutto da reggae, pop e metal.
+- Si esce sotto 0,15 per 6 s: per sbaglio nel 2% dei casi. Dopo un cambio di genere esce in 12 s (mediana), nell'8% dei casi non esce entro la fine del brano da 30 s. Con 0,1 non esce nel 17%, con 0,2 esce per sbaglio nel 6%.
+- Pagina intera in Chromium, 4 brani GTZAN (già usati per allenare: prova solo il collegamento): 2 rap in scena a 11 s, classica in teatro, rock sul palco.
+
 Non provato: stanza vera e Raspberry Pi 5.
 
 ## Rifare le prove

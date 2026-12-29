@@ -3,7 +3,7 @@
 // Solo lo schermo, niente pulsanti: parte da sola in ascolto e mostra l'orologio finché non sente musica.
 // Il browser in kiosk deve concedere il microfono senza chiedere (vedi docs/livello-2-cornice.md).
 if (/[?&]cornice\b/.test(location.search)) {
-  document.body.classList.add('cornice');
+  document.body.classList.add('cornice'); sveglio();      // lo schermo non deve spegnersi (js/game.js)
   const ov = $('overlay');
   ov.style.display = 'none';
   const tryStart = async () => {
@@ -22,9 +22,4 @@ if (/[?&]cornice\b/.test(location.search)) {
   Ears.on('ended', () => { ov.style.display = 'none'; setTimeout(tryStart, 3000); });
   // tutto il sito in cache: aperta dal web, la cornice riparte anche senza internet
   if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(e => console.warn('cache per l\'uso senza rete non disponibile:', e));
-  // lo schermo non deve spegnersi
-  if (navigator.wakeLock) {
-    const lock = () => navigator.wakeLock.request('screen').catch(() => {});
-    lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });
-  }
 }

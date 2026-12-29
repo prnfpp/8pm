@@ -4,7 +4,7 @@
 // - il resto: prima la rete, così gli aggiornamenti arrivano da soli; se manca o non risponde in 3 s, la cache.
 const CACHE = '8pm-1';
 const FILES = ['./', 'logo.svg', 'balli.json',
-  ...['logo', 'util', 'demo', 'neuro', 'ears', 'generi-pesi', 'mente', 'yamnet-worker', 'character', 'dances', 'worlds', 'cielo', 'events', 'vehicles', 'director', 'cast', 'stage', 'hourglass', 'midi', 'game', 'teatro', 'club', 'auto', 'auto-vecchia', 'cornice'].map(f => `js/${f}.js`),
+  ...['logo', 'util', 'demo', 'neuro', 'ears', 'generi-pesi', 'mente', 'yamnet-worker', 'character', 'dances', 'worlds', 'cielo', 'events', 'vehicles', 'director', 'cast', 'stage', 'hourglass', 'midi', 'game', 'teatro', 'club', 'rap', 'auto', 'auto-vecchia', 'cornice'].map(f => `js/${f}.js`),
   'js/neuro.bin',
   ...['audio_bundle.mjs', 'yamnet.tflite', 'wasm/audio_wasm_module_internal.js', 'wasm/audio_wasm_module_internal.wasm'].map(f => 'yamnet/' + f)];
 
