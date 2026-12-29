@@ -64,7 +64,7 @@ Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [to
 - **Palco**: il personaggio è grande al centro e lo schermo pulsa con la cassa. Quando spariscono i bassi la tensione sale. Il conto alla rovescia 4-3-2-1 lo lancia chi suona, col tasto **C**: premuto a tempo parte da quel battito, e alla fine arriva il drop. Ripremuto, si annulla. Sul drop cambia il mondo di colpo. I lampi sono al massimo 3 al secondo.
 - **Teatro**: con la musica classica Otto dirige l'orchestra in frac. I gesti seguono il volume, non il battito: raccolti nel piano, larghi nel forte, mano sinistra in alto e lampadario acceso nei crescendo. Ogni strumento si muove con le sue note. Se è un valzer la platea diventa una sala da ballo con quattro coppie. Quando la musica tace: inchino, applausi e rose. In automatico entra solo se YAMNet riconosce la classica.
 - **Club**: con l'elettronica Otto sta in un capannone buio, con un muro di luce, laser, fumo e il pubblico in controluce. Niente scatta sul battito: luci e movimenti seguono l'intensità del suono, così un tempo perso o in levare non si vede. Nel build-up la sala si spegne piano, sul drop si riapre e cambia tinta. Nessun lampo.
-- **Rap**: Otto e la sua spalla, Gino, girano un video rap fatto in casa: riprese dal basso, facce enormi, zoom a scatti e uno stacco ogni 2 o 4 battute tra lamiera, muro, ufficio, magazzino e telefono. La bocca segue la voce. Nel build-up la camera si avvicina piano, sul drop arriva la sala riunioni con bandana viola. Quando la musica tace restano in imbarazzo a fissare l'obiettivo. Sopra i 120 BPM il tempo si conta dimezzato. In automatico entra solo se YAMNet riconosce il rap (circa metà dei brani nella prova più severa, 2% di falsi).
+- **Rap**: Otto e la sua spalla, Gino, girano un video rap fatto in casa: riprese dal basso, facce enormi, zoom a scatti e uno stacco ogni 2 o 4 battute. La bocca segue la voce. Ogni canzone ha il suo videoclip: 4 set su 11 diversi da quelli del brano prima, vestiti, ora del giorno, protagonista e a volte un ospite (Kay o Nonna Bruna). Ogni 16 battute c'è il ritornello, sempre con la stessa inquadratura. Ogni 2-3 minuti qualcosa va storto; sul drop, sala riunioni e bandana. Il videoclip cambia dopo una pausa della musica, un cambio di tempo o comunque 3 minuti e mezzo. Ogni 3 canzoni circa, un minuto di palco a New York. Quando la musica tace restano in imbarazzo a fissare l'obiettivo. Sopra i 120 BPM il tempo si conta dimezzato. **V** passa al videoclip dopo. In automatico entra solo se YAMNet riconosce il rap (circa metà dei brani nella prova più severa, 2% di falsi).
 - **Avventura**: il personaggio viaggia tra 11 mondi con 7 mezzi, ~40 attività ed eventi a sorpresa. Balla quando sente riff, ritornelli e drop.
 
 Con la musica lenta (genere Lenta / Chill) Otto resta sobrio in tutte le viste: solo mosse morbide, niente lampi o drop automatici. Con `?cornice` fa così anche finché non ha riconosciuto il genere.
@@ -83,7 +83,7 @@ Lo schermo resta acceso mentre 8PM ascolta, a schermo intero e nella cornice. Se
 | C | conto alla rovescia 4-3-2-1 e drop |
 | Spazio | balla |
 | N | nuovo personaggio |
-| V | cambia mondo |
+| V | cambia mondo (nel video rap: videoclip nuovo) |
 | 1 | questo è l'"uno" della battuta |
 | ← → | ritardo dello schermo, 10 ms alla volta |
 | D | dati dell'analisi audio |
@@ -99,7 +99,7 @@ Lo schermo resta acceso mentre 8PM ascolta, a schermo intero e nella cornice. Se
 - `js/hourglass.js`: orologio con parata e clessidra da un'ora.
 - `js/teatro.js`: il teatro, con Otto direttore, l'orchestra, il pubblico e le coppie del valzer.
 - `js/club.js`: il club, per l'elettronica.
-- `js/rap.js`: il video rap: inquadrature, busti grandi, set e camera a mano.
+- `js/rap.js`, `js/rap-set.js`: il video rap: regia dei videoclip, inquadrature, busti e camera a mano; gli 11 set più la sala riunioni.
 - `js/auto.js`: regia automatica tra orologio, avventura, palco, teatro, club e rap.
 - `js/cornice.js`, `sw.js`: modalità cornice (`?cornice`): solo schermo, ascolto automatico, sito in cache per l'uso senza rete.
 - `yamnet/`: motore MediaPipe Tasks Audio 1.5.0 e modello YAMNet, di Google (licenza Apache 2.0).

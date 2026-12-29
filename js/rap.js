@@ -2,42 +2,122 @@
 // ---------------------------------------------------------------- rap: il video girato in casa
 // Otto e la sua spalla, Gino, fanno un video rap con una videocamera a mano: riprese dal basso, facce enormi,
 // zoom a scatti e uno stacco ogni 2 o 4 battute. Loro sono serissimi, è questo che fa ridere.
+// Ogni canzone ha il suo videoclip: 4 set diversi da quelli del brano prima, vestiti, ora del giorno, protagonista, a volte un ospite.
+// - Strofa: set, inquadratura, gesti e posizioni si pescano ogni volta. Ogni 16 battute, o prima se 8PM risente una parte già sentita,
+//   il ritornello: 4 battute sempre con la stessa inquadratura, tutti insieme. Da solo il riconoscimento non basta: su 12 brani interi in 3 non scatta mai.
+// - Canzone nuova: dopo una pausa della musica, un cambio di tempo o comunque dopo 3 minuti e mezzo (soglie: tools/bench/generi/README.md).
+// - Ogni 2-3 minuti qualcosa va storto (GAG). Sul drop: sala riunioni, giacca, cravatta e bandana.
 // Il tempo si conta dimezzato sopra i 120 BPM: il rap a 88 viene spesso agganciato a 176 e gli stacchi sarebbero frenetici.
-// Sul drop: sala riunioni, giacca, cravatta e bandana viola. Quando la musica tace restano lì, in imbarazzo, a fissare l'obiettivo.
-// Nessun lampo: gli stacchi cadono a inizio battuta, a tempo dimezzato almeno 2 secondi l'uno dall'altro (tranne il drop).
+// Quando la musica tace restano lì, in imbarazzo, a fissare l'obiettivo.
+// Nessun lampo: gli stacchi cadono a inizio battuta, a tempo dimezzato almeno 2 secondi l'uno dall'altro (tranne il drop e il cambio di canzone).
 const Rap = (() => {
+  const { blob, mk } = RapSet;
   const BW = 400, BH = 226;                    // il set è più largo dello schermo, così la camera può muoversi
   const UW = 124, UH = 112, HX = 58, HY = 42;  // un busto: 1 pixel = 1 unità, poi ingrandito; HX, HY è il centro della testa
-  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
   const [setCv, setG] = mk(BW, BH), [bustCv, bustG] = mk(UW, UH), [silCv2, silG2] = mk(UW, UH), [bodyCv, bodyG] = mk(64, 72);
+  const PAUSA = 0.6, CLIP_MIN = 30, TEMPO_MIN = 45, CLIP_MAX = 210, STROFA = 16, RIT = 4;     // secondi, e battute
 
+  // ---------------------------------------------------------------- chi c'è e come si veste
   const GINO = { ...CAST_BASE, skin: '#f1c27d', hairColor: '#b5542a', hair: 'short', beard: 'mustache', glasses: 'aviator', shoes: '#4a2f1c', bottom: 'pants', bottomColor: '#26262e' };
-  const ottoLook = () => Game.look;
-
-  // ogni inquadratura: il set, chi c'è (x, y = centro della testa; s = ingrandimento; dal = lato da cui entra) e l'inclinazione della camera
-  const SHOTS = {
-    lamiera: { set: 'lamiera', tilt: 0.09, who: [
-      { id: 'otto', x: 112, y: 104, s: 2, look: 1, lean: 0.12, arm: 'chop', dal: -1 }, { id: 'gino', x: 262, y: 92, s: 2, look: -1, lean: -0.1, arm: 'cross', dal: 1 }] },
-    muro: { set: 'muro', tilt: -0.07, who: [
-      { id: 'otto', x: 104, y: 142, s: 2, look: 1, lean: -0.1, arm: 'point', dal: -1 }, { id: 'gino', x: 288, y: 100, s: 3, look: -1, lean: -0.14, arm: 'ear', flip: true, dal: 1 }] },
-    porta: { set: 'porta', tilt: 0.03, who: [
-      { id: 'gino', x: 138, y: 96, s: 2, look: 1, lean: 0.08, arm: 'chop', flip: true, dal: -1 }, { id: 'otto', x: 254, y: 104, s: 2, look: 0, lean: 0, arm: 'cross', dal: 1 }] },
-    magazzino: { set: 'magazzino', tilt: -0.05, body: true, who: [
-      { id: 'otto', x: 164, y: 118, s: 3, look: 0, lean: 0.03, arm: 'none', dal: 0 }, { id: 'gino', x: 288, y: 98, s: 2, look: -1, lean: -0.16, arm: 'up', dal: 1, back: true }] },
-    telefono: { set: 'scrivania', tilt: 0.1, who: [{ id: 'otto', x: 184, y: 96, s: 3, look: 1, lean: 0.1, arm: 'phone', wide: true, dal: -1 }] },
-    risposta: { set: 'centralino', tilt: -0.1, who: [{ id: 'gino', x: 214, y: 96, s: 3, look: -1, lean: -0.1, arm: 'phone', flip: true, wide: true, dal: 1 }] },
-    coppia: { set: 'magazzino', tilt: 0.06, full: true, who: [] },
-    bandana: { set: 'riunioni', tilt: -0.06, who: [{ id: 'otto', x: 184, y: 92, s: 3, look: 0, lean: 0.08, arm: 'point', suit: true, dal: 0 }] },
+  const lookOf = who => who === 'otto' ? Game.look : who === 'gino' ? GINO : CAST[who].look;
+  const tre = c => [c, shade(c, 0.68), shade(c, 1.35)];
+  const ARMADIO = {
+    otto: [
+      { style: 'puffer', c: ['#2f5be0', '#1d3aa0', '#6f94ff'], hat: { k: 'berretto', c: '#6d727e', riga: '#e8ecf4' } },
+      { style: 'puffer', c: ['#d8342c', '#971d1c', '#ff7a66'], hat: { k: 'berretto', c: '#24242e', riga: '#d8342c' } },
+      { style: 'puffer', c: ['#e8b21c', '#a87a0c', '#ffdc6a'], hat: { k: 'cappellino', c: '#24346a' } },
+      { style: 'puffer', c: ['#c4ccd8', '#8490a4', '#f4f8ff'], hat: { k: 'berretto', c: '#7a3ac8', riga: '#e8d8ff' } },
+      { style: 'tuta', c: ['#1f7a5c', '#13503c', '#48b08c'], hat: { k: 'cappellino', c: '#e8e8e8' } },
+      { style: 'tuta', c: ['#7a2f8c', '#50195e', '#b060c4'], hat: { k: 'berretto', c: '#2a2a34', riga: '#ffd400' } }],
+    gino: [
+      { style: 'parka', c: ['#5f6b38', '#434c26', '#828f54'], hat: { k: 'berretto', c: '#ff6a1f', pon: '#ff6a1f' } },
+      { style: 'parka', c: ['#b08a50', '#7c5e32', '#d4b07a'], hat: { k: 'berretto', c: '#1f8a8a', pon: '#f4f4f4' } },
+      { style: 'gilet', c: ['#ff7a1a', '#b84e08', '#ffa85c'], hat: { k: 'berretto', c: '#ffd400', pon: '#ffd400' } },
+      { style: 'parka', c: ['#3c4458', '#272d3c', '#66708a'], hat: { k: 'berretto', c: '#e8483a', pon: '#f4f4f4' } }],
+    kay: [{ style: 'tuta', c: ['#58b83a', '#357a20', '#8ee070'], hat: { k: 'cappellino', c: '#e53935' } }],
+    bruna: [{ style: 'maglia', c: tre('#c04040'), hat: { k: 'crocchia' } }],
   };
-  const ORDER = ['lamiera', 'muro', 'porta', 'magazzino', 'telefono', 'risposta', 'coppia'], LEN = [2, 4, 2, 2, 4], ZOOMS = [1, 1.25, 1.1, 1.4];
+  const GIACCA = { otto: { style: 'suit', c: ['#2a2c44', '#1b1c30', '#3e4162'], hat: { k: 'bandana', c: '#6a35c8' } }, gino: { style: 'suit', c: ['#6a5a48', '#463a2c', '#8c7a64'], hat: { k: 'bandana', c: '#d8481f' } } };
 
-  let t = 0, shot = 'lamiera', shotT = 0, idx = 0, cuts = 0, left = 2, bars = 0, felt = 0, lastBar = 0, half = false, dropBars = 0;
-  let zoom = 1, zoomTo = 1, zi = 0, nodT = -9, side = 1, rapper = 0, adlib = -9, mouth = 0, peak = 0.05, silent = false, quiet = 0, panX = 0, panY = 0, open = 0;
+  // ---------------------------------------------------------------- inquadrature: valgono per ogni set, anche allo specchio
+  // x, y = centro della testa; s = ingrandimento; dal = lato da cui entra; fisso = guarda sempre l'altro
+  const INQ = {
+    duo: (A, B) => [{ who: A, x: 116, y: 104, s: 2, look: 1, lean: 0.12, dal: -1 }, { who: B, x: 264, y: 92, s: 2, look: -1, lean: -0.1, dal: 1 }],
+    gigante: (A, B) => [{ who: A, x: 106, y: 128, s: 2, look: 1, lean: -0.08, dal: -1 }, { who: B, x: 288, y: 100, s: 3, look: -1, lean: -0.14, dal: 1 }],
+    dietro: (A, B) => [{ who: A, x: 164, y: 116, s: 3, look: 0, lean: 0.03, dal: 0, arm: 'none' }, { who: B, x: 288, y: 98, s: 2, look: -1, lean: -0.16, dal: 1 }],
+    solo: A => [{ who: A, x: 188, y: 96, s: 3, look: 0, lean: 0.08, dal: -1 }],
+    sfida: (A, B) => [{ who: A, x: 92, y: 104, s: 3, look: 1, lean: 0.06, dal: -1, fisso: true, arm: 'none' }, { who: B, x: 312, y: 104, s: 3, look: -1, lean: -0.06, dal: 1, fisso: true, arm: 'none' }],
+    auto: (A, B) => [{ who: A, x: 122, y: 104, s: 2, look: 1, lean: 0.04, dal: 0 }, { who: B, x: 270, y: 104, s: 2, look: -1, lean: -0.04, dal: 0 }],
+    ospite: (A, B, C) => [{ who: C, x: 194, y: 78, s: 2, look: 0, lean: 0, dal: 0, sale: true }, { who: A, x: 100, y: 112, s: 2, look: 1, lean: 0.1, dal: -1 }, { who: B, x: 288, y: 108, s: 2, look: -1, lean: -0.1, dal: 1 }],
+    figura: () => [],
+  };
+  const TELEFONO = ['scrivania', 'centralino'], GAG = ['attacco', 'cade', 'collega'], LEN = [2, 4, 2, 2, 4], ZOOMS = [1, 1.25, 1.1, 1.4], LARGO = [1, 1.1, 1.04, 1.15];
+  const layoutsOf = set => set === 'auto' ? ['auto'] : TELEFONO.includes(set) ? ['solo', 'solo', 'duo', 'dietro'] : ['duo', 'gigante', 'dietro', 'solo', 'sfida', ...(RapSet.PIANO.includes(set) ? ['figura'] : [])];
+  const altri = who => who === 'otto' ? 'gino' : 'otto';
 
-  function cut(name) { shot = name; shotT = 0; cuts++; zi = cuts % 2; zoom = zoomTo = ZOOMS[zi]; rapper = cuts % 2; }
-  function next() { idx = (idx + 1) % ORDER.length; left = LEN[cuts % LEN.length]; cut(ORDER[idx]); }
-  function enter() { open = 0; idx = 0; cuts = 0; left = 2; bars = 0; felt = 0; lastBar = 0; dropBars = 0; quiet = 0; cut(ORDER[0]); }
-  function drop() { dropBars = 4; cut('bandana'); }
+  function makeShot(set, lay, A, o = {}) {
+    const B = altri(A), sh = { set, lay, sync: !!o.sync, full: lay === 'figura', pair: [A, B], tilt: (lay === 'auto' ? 0.02 : 0.03 + Math.random() * 0.07) * (chance(0.5) ? 1 : -1), z: ['sfida', 'figura', 'ospite', 'auto'].includes(lay) ? LARGO : ZOOMS };
+    const mirror = lay !== 'auto' && chance(0.5); if (mirror) sh.pair.reverse();
+    sh.who = INQ[lay](A, B, o.guest).map(a => {
+      if (mirror) Object.assign(a, { x: BW - a.x, look: -a.look, lean: -a.lean, dal: -a.dal });
+      if (!a.arm) a.arm = o.arm || (TELEFONO.includes(set) && lay === 'solo' ? 'phone' : pick(['chop', 'cross', 'point', 'ear', 'mic', 'none', ...(a.s === 2 && lay !== 'auto' ? ['up'] : [])]));
+      if (lay === 'auto' && ['ear', 'cross'].includes(a.arm)) a.arm = 'chop';
+      // le mani stanno verso il bordo; quella all'orecchio verso l'altro, come a dire "non vi sento"
+      const left = a.x < BW / 2; a.flip = lay === 'solo' ? mirror : a.arm === 'chop' || a.arm === 'ear' ? !left : left;
+      a.fit = o.suit ? GIACCA[a.who] : clip.fits[a.who]; a.wide = a.arm === 'phone';
+      return a;
+    });
+    sh.key = set + lay + A + sh.who.map(a => a.arm).join('');
+    return sh;
+  }
+
+  // ---------------------------------------------------------------- regia
+  let t = 0, clip = null, clips = 0, clipT = 0, lastFits = {}, shot = null, shotT = 0, cuts = 0, left = 2, bars = 0, verse = 0, inHook = false, wantHook = false, wantClip = false, felt = 0, lastBar = 0, half = false, dropBars = 0;
+  let zoom = 1, zoomTo = 1, zi = 0, nodT = -9, side = 1, voice = 'otto', adlib = -9, mouth = 0, peak = 0.05, silent = false, quiet = 0, hush = 0, panX = 0, panY = 0, open = 0;
+  let gag = null, lastGag = '', gagAt = 0, recent = [], sinceBreak = 0, breakT = 0, breakNow = false;
+
+  const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rndi(0, i); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+  function newClip() {
+    const prev = clip, sets = shuffle(RapSet.NOMI.filter(n => !prev || !prev.sets.includes(n))).slice(0, 4), fits = { kay: ARMADIO.kay[0], bruna: ARMADIO.bruna[0] };
+    for (const w of ['otto', 'gino']) fits[w] = lastFits[w] = pick(ARMADIO[w].filter(f => f !== lastFits[w]));
+    // nel ritornello devono starci tutti e due
+    const hi = sets.findIndex(s => !TELEFONO.includes(s)); [sets[0], sets[hi]] = [sets[hi], sets[0]];
+    clip = { n: ++clips, sets, fits, ora: pick(['giorno', 'giorno', 'tramonto', 'notte'].filter(o => !prev || o !== prev.ora)), lead: prev ? altri(prev.lead) : 'otto', guest: clips % 3 === 2 ? pick(['kay', 'bruna']) : null, met: 0 };
+    RapSet.svuota();
+    clip.hook = makeShot(sets[0], sets[0] === 'auto' ? 'auto' : RapSet.PIANO.includes(sets[0]) && chance(0.4) ? 'figura' : 'duo', clip.lead, { sync: true, arm: pick(['up', 'point', 'chop']) });
+    clipT = 0; verse = 0; inHook = wantHook = wantClip = false; hush = 0; recent = [];
+    if (prev && ++sinceBreak >= 3 && t - breakT > 360) breakNow = true;
+    verseShot();
+  }
+  function cut(sh, n) { shot = sh; shotT = 0; cuts++; left = n; zi = sh.sync ? 0 : cuts % 2; zoom = zoomTo = sh.z[zi]; voice = sh.who.length ? sh.who[0].who : sh.pair[0]; }
+  function verseShot() {
+    inHook = false; gag = null;
+    if (t > gagAt && verse > 0) return gagShot();
+    // chi ha appena finito cede il posto; mai due volte la stessa cosa a breve distanza
+    let sh; const sets = clip.sets.slice(1).filter(s => !shot || s !== shot.set);
+    for (let i = 0; i < 8; i++) {
+      const set = pick(sets), A = chance(0.6) ? clip.lead : altri(clip.lead);
+      sh = clip.guest && set !== 'auto' && !TELEFONO.includes(set) && cuts - clip.met > 6 && chance(0.5) ? makeShot(set, 'ospite', A, { guest: clip.guest }) : makeShot(set, pick(layoutsOf(set)), A);
+      if (!recent.includes(sh.key) && !(shot && sh.lay === shot.lay)) break;
+    }
+    if (sh.lay === 'ospite') clip.met = cuts;
+    recent.push(sh.key); if (recent.length > 12) recent.shift();
+    cut(sh, LEN[cuts % LEN.length]);
+  }
+  function hookShot() { inHook = true; wantHook = false; gag = null; cut(clip.hook, RIT); }
+  function gagShot(name) {
+    const k = name || pick(GAG.filter(x => x !== lastGag)), set = pick(clip.sets.filter(s => s !== 'auto' && s !== 'ascensore' && !TELEFONO.includes(s)));
+    gagAt = t + rnd(110, 170); if (!set) return verseShot();
+    cut(makeShot(set, 'duo', 'otto', { arm: k === 'cade' ? 'chop' : null }), 2);
+    gag = { k, dal: pick([-1, 1]), look: { ...randomLook(), top: 'sweater', acc: 'none', pattern: 'none' } }; lastGag = k;
+    if (k === 'cade') gag.dopo = { ...INQ.solo('gino')[0], x: 200, y: 112, look: 0, lean: 0, dal: 1, arm: 'none', wide: true, fit: clip.fits.gino };
+  }
+  const verseNext = () => { if (wantClip) newClip(); else if (!inHook && (wantHook || verse >= STROFA)) hookShot(); else { if (inHook) verse = 0; verseShot(); } };
+  function enter() { open = 0; bars = 0; felt = 0; lastBar = 0; dropBars = 0; quiet = 0; shot = null; gagAt = t + rnd(70, 120); newClip(); sinceBreak = 0; breakT = t; breakNow = false; }
+  function drop() { if (!clip) return; gag = null; inHook = false; dropBars = 4; const both = chance(0.4); cut(makeShot('riunioni', both ? 'duo' : 'solo', both ? pick(['otto', 'gino']) : 'otto', { suit: true, arm: 'point' }), 4); }
+  function next() { wantClip = true; dropBars = 0; verseNext(); }       // tasto V: videoclip nuovo
+  // la regia chiede se è ora di una pausa dal video (js/auto.js): una volta ogni 3 canzoni circa, al cambio di brano
+  function pausa() { const b = breakNow; breakNow = false; return b; }
 
   function onBeat(inBar) {
     const bpm = Ears.S.locked ? Ears.S.bpm : 0;
@@ -48,16 +128,22 @@ const Rap = (() => {
     if (inBar === 0 && felt - lastBar >= 4) { lastBar = felt; onBar(); }
   }
   function onBar() {
-    bars++;
-    if (dropBars > 0) { if (--dropBars === 0) return next(); zoomTo = ZOOMS[++zi % ZOOMS.length]; return; }
+    bars++; if (!inHook) verse++;
+    if (dropBars > 0) { if (--dropBars === 0) return verseNext(); zoomTo = shot.z[++zi % 4]; return; }
     if (Stage.tension > 0.3) return;                                 // build-up: nessuno stacco, la camera si avvicina piano
-    if (--left <= 0) return next();
-    zoomTo = ZOOMS[++zi % ZOOMS.length]; rapper = 1 - rapper;
+    if (--left <= 0 || wantClip || (wantHook && !inHook)) return verseNext();
+    zoomTo = shot.z[++zi % (shot.sync ? 2 : 4)]; const w = shot.who.length ? shot.who.map(a => a.who) : shot.pair; voice = w[(w.indexOf(voice) + 1) % w.length];
   }
+  // una parte già sentita: probabilmente il ritornello, se la strofa è durata abbastanza
+  function onReturn() { if (verse >= STROFA / 2) wantHook = true; }
+  function onTempo() { if (clipT > TEMPO_MIN) wantClip = true; }
 
   function update(dt) {
     const S = Ears.S, k = r => Math.min(1, dt * r); t += dt; shotT += dt; open = Math.min(1, open + dt / 0.6);
-    silent = !S.running || S.quietFor > 1.2; quiet = silent ? quiet + dt : 0;
+    silent = !S.running || S.quietFor > 1.2; quiet = silent ? quiet + dt : 0; if (!silent) clipT += dt;
+    // musica che riparte dopo una pausa: è un'altra canzone
+    if (S.quietFor > 0) hush = Math.max(hush, S.quietFor); else { if (hush >= PAUSA && clipT > CLIP_MIN && !dropBars) newClip(); hush = 0; }
+    if (clipT > CLIP_MAX) wantClip = true;
     // la bocca segue le bande della voce, rispetto al più forte sentito da poco
     let v = 0; for (let i = 5; i <= 10; i++) v += S.eq[i] / 6;
     peak = Math.max(v, peak * (1 - dt * 0.15), 0.05);
@@ -66,18 +152,28 @@ const Rap = (() => {
     zoom += (goal - zoom) * k(silent || Stage.tension > 0.1 ? 1.2 : 22);   // lo zoom scatta; nel build-up e nel silenzio scivola
     const hand = silent ? 0.4 : 1;                                   // mano che trema, ma piano
     panX = hand * (3 * Math.sin(t * 1.3) + 1.6 * Math.sin(t * 3.7)); panY = hand * (2.4 * Math.sin(t * 1.7 + 1) + 1.2 * Math.sin(t * 4.3));
+    if (gag && gag.k === 'cade' && shotT > 1.2) panY += (shotT - 1.2) * 140;      // la videocamera scivola di mano
   }
-  const nod = () => { const a = t - nodT; return silent || a < 0 || a > 0.5 ? 0 : Math.round(3 * Math.sin(Math.PI * Math.min(1, a / 0.34)) * (a < 0.34 ? 1 : 0)); };
+  const nod = () => { const a = t - nodT; return silent || (gag && gag.k === 'attacco') || a < 0 || a > 0.34 ? 0 : Math.round(3 * Math.sin(Math.PI * a / 0.34)); };
 
   // ---------------------------------------------------------------- disegno
   function render(g) {
-    const sh = SHOTS[shot];
-    setG.globalAlpha = 1; setG.drawImage(background(sh.set), 0, 0);
-    if (sh.full) couple(setG); else for (const a of [...sh.who].sort((p, q) => p.s - q.s)) actor(setG, a);
-    camera(g, sh.tilt);
+    if (!shot) return;
+    const sh = shot, giu = gag && gag.k === 'cade' && shotT > 1.55;
+    setG.globalAlpha = 1; setG.drawImage(RapSet.background(sh.set, RapSet.FUORI.includes(sh.set) ? clip.ora : 'giorno'), 0, 0);
+    if (RapSet.LIVE[sh.set]) RapSet.LIVE[sh.set](setG, t, felt, clip.ora);
+    if (giu) { actor(setG, gag.dopo, Math.max(0, shotT - 2.3)); sideways(g); }
+    else {
+      if (gag && gag.k === 'collega') passerby(setG);
+      if (sh.full) couple(setG, sh); else for (const a of [...sh.who].sort((p, q) => p.s - q.s)) actor(setG, a, shotT);
+      if (RapSet.DAVANTI[sh.set]) RapSet.DAVANTI[sh.set](setG, t);
+      camera(g, sh.tilt);
+    }
     finder(g);
     if (open < 1) rect(g, 0, 0, W, H, `rgba(0,0,0,${(1 - open).toFixed(3)})`);
   }
+  // la videocamera è caduta: la scena è coricata su un fianco, e Gino si affaccia a vedere se funziona ancora
+  function sideways(g) { const sw = BH * H / W; g.save(); g.imageSmoothingEnabled = false; g.translate(0, H); g.rotate(-Math.PI / 2); g.drawImage(setCv, 200 - sw / 2, 0, sw, BH, 0, 0, H, W); g.restore(); }
   // l'inclinazione è una scala di colonne: niente rotazioni, i pixel restano dritti
   function camera(g, tilt) {
     const sw = W / zoom, shh = H / zoom, slope = tilt * (silent ? 0.4 : 1), mx = (BW - sw) / 2, room = (BH - shh) / 2;
@@ -95,32 +191,35 @@ const Rap = (() => {
     if (t % 1.6 < 1) { rect(g, 17, 14, 5, 3, '#ff3030'); rect(g, 18, 13, 3, 5, '#ff3030'); }
   }
 
-  function actor(g, a) {
-    const i = a.id === 'otto' ? 0 : 1, solo = SHOTS[shot].who.length < 2, lead = solo || rapper === i;
-    const e = a.dal ? 1 - Math.pow(1 - clamp(shotT / 0.35), 3) : 1, n = nod();
-    let m = lead ? mouth : t - adlib < 0.28 && t > adlib && !silent ? 0.9 : 0;
-    // silenzio: prima fissano la camera, poi Gino guarda Otto
-    let look = silent ? (quiet > 2.5 && a.id === 'gino' ? a.look : 0) : lead ? 0 : a.look;
-    bust(a, { m, look, happy: false, wide: a.wide || Stage.tension > 0.5, nod: n });
-    const sway = silent ? 0 : side * (lead ? 2 : 1), x = Math.round(a.x + a.dal * (1 - e) * 170 + sway), lean = a.lean * (silent ? 0.3 : 1);
-    // due pezzi con lo stesso disegno: si piega solo quello che sta sopra le spalle
-    g.imageSmoothingEnabled = false;
-    for (let y = 0; y < UH; y += 2) { const dx = Math.round((HY + 26 - Math.min(y, HY + 26)) * lean); g.drawImage(bustCv, 0, y, UW, 2, x + (dx - HX) * a.s, a.y + (y - HY) * a.s, UW * a.s, 2 * a.s); }
+  // cosa fa ognuno in questo momento: bocca, sguardo, occhi sgranati
+  function acting(a) {
+    const lead = shot.sync || shot.who.length < 2 || voice === a.who, echo = t - adlib < 0.28 && t > adlib && !silent;
+    let m = lead ? mouth : echo ? 0.9 : 0, look = lead ? 0 : a.look, wide = a.wide || Stage.tension > 0.5;
+    if (a.fisso) look = a.look;
+    if (silent) { m = 0; look = quiet > 2.5 && a.who === 'gino' ? a.look : 0; }      // prima fissano la camera, poi Gino guarda Otto
+    else if (gag && gag.k === 'attacco') {                                        // Gino parte nel momento sbagliato, Otto lo guarda
+      m = a.who === 'gino' && shotT > 0.5 && shotT < 1.2 ? 0.95 : a.who === 'otto' && shotT > 3.6 ? mouth : 0; wide = a.who === 'gino' && shotT > 1.2;
+      look = a.who === 'otto' && shotT > 1.4 && shotT < 3.6 ? a.look : a.who === 'gino' && shotT > 2.2 ? a.look : 0;
+    } else if (gag && gag.k === 'collega' && shotT > 1.4 && shotT < 3.4) { m = 0; look = a.look; }
+    else if (gag && gag.dopo === a) { m = 0; look = Math.round(Math.sin(shotT * 2)); }
+    return { m, look: a.flip ? -look : look, wide, nod: nod() };
+  }
+  function actor(g, a, since) {
+    const e = a.dal || a.sale ? 1 - Math.pow(1 - clamp(since / 0.35), 3) : 1, p = acting(a); bust(a, p);
+    const still = silent || (gag && gag.k !== 'collega'), sway = still ? 0 : side * (voice === a.who ? 2 : 1), x = Math.round(a.x + a.dal * (1 - e) * 190 + sway), y0 = a.y + (a.sale ? Math.round((1 - e) * 120) : 0), lean = a.lean * (silent ? 0.3 : 1);
+    // si piega solo quello che sta sopra le spalle; chi è girato si disegna allo specchio
+    g.imageSmoothingEnabled = false; g.save(); g.translate(x, y0); if (a.flip) g.scale(-1, 1);
+    for (let y = 0; y < UH; y += 2) { const dx = Math.round((HY + 26 - Math.min(y, HY + 26)) * lean) * (a.flip ? -1 : 1); g.drawImage(bustCv, 0, y, UW, 2, (dx - HX) * a.s, (y - HY) * a.s, UW * a.s, 2 * a.s); }
+    g.restore();
   }
 
   // ---------------------------------------------------------------- busti
-  // macchia tondeggiante fatta di righe: q alto = più squadrata
-  function blob(g, cx, cy, w, h, col, q = 2.4) {
-    g.fillStyle = col;
-    for (let y = 0; y < h; y++) { const u = Math.abs((y + 0.5) / h * 2 - 1), r = Math.max(1, Math.round(w / 2 * Math.pow(1 - Math.pow(u, q), 1 / q))); g.fillRect(Math.round(cx) - r, Math.round(cy - h / 2) + y, r * 2, 1); }
-  }
   function bust(a, p) {
-    const g = bustG, otto = a.id === 'otto', L = otto ? ottoLook() : GINO, sk = L.skin, dark = shade(sk, 0.78), hy = HY + p.nod, f = a.flip ? -1 : 1;
+    const g = bustG, L = lookOf(a.who), fit = a.fit, sk = L.skin, dark = shade(sk, 0.78), hy = HY + p.nod;
     g.clearRect(0, 0, UW, UH);
     const R = (x, y, w, h, c) => rect(g, HX + x, y, w, h, c);
-    torso(g, R, a);
-    const style = otto ? (a.suit ? 'suit' : 'puffer') : 'parka';
-    if (a.arm === 'cross') crossed(R, style);
+    torso(g, R, fit);
+    if (a.arm === 'cross') crossed(R, fit.c);
     // collo e testa
     R(-6, HY + 10, 12, 14, dark); blob(g, HX, HY + 24, 12, 6, dark);
     const c = L.hairColor, bald = L.hair === 'bald';
@@ -131,34 +230,31 @@ const Rap = (() => {
     g.save(); g.globalCompositeOperation = 'source-atop'; R(9, hy - 12, 4, 26, dark); R(7, hy + 6, 3, 8, dark); g.restore();     // ombra a destra
     if (!bald) for (const s of [-1, 1]) R(s < 0 ? -13 : 11, hy - 9, 2, 8, c);                                                     // basette
     face(g, R, L, hy, p, sk, dark);
-    hat(g, R, a, otto, hy);
-    if (a.arm === 'ear') ear(g, R, style, sk, hy, f);
-    if (a.arm === 'phone') phone(g, R, style, sk, hy, f);
-    if (a.arm === 'point') point(g, R, style, sk);
-    if (a.arm === 'chop') chop(g, R, style, sk, f);
-    if (a.arm === 'up') up(g, R, style, sk);
+    hat(g, R, L, fit.hat, hy);
+    if (MANI[a.arm]) MANI[a.arm](g, fit, sk, hy, p.m);
     // contorno scuro, come per gli altri personaggi
     silG2.globalCompositeOperation = 'source-over'; silG2.clearRect(0, 0, UW, UH);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) silG2.drawImage(bustCv, dx, dy);
     silG2.globalCompositeOperation = 'source-in'; silG2.fillStyle = '#120c1f'; silG2.fillRect(0, 0, UW, UH);
     g.globalCompositeOperation = 'destination-over'; g.drawImage(silCv2, 0, 0); g.globalCompositeOperation = 'source-over';
   }
-  const CLOTH = { puffer: ['#2f5be0', '#1d3aa0', '#6f94ff'], parka: ['#5f6b38', '#434c26', '#828f54'], suit: ['#2a2c44', '#1b1c30', '#3e4162'] };
-
-  function torso(g, R, a) {
-    const otto = a.id === 'otto', style = otto ? (a.suit ? 'suit' : 'puffer') : 'parka', [c, d, l] = CLOTH[style];
+  function torso(g, R, fit) {
+    const style = fit.style, [c, d, l] = fit.c;
     if (style === 'parka') blob(g, HX, HY + 25, 44, 20, d);           // cappuccio sulle spalle
     for (let y = 0; y < UH - HY - 22; y++) { const w = Math.min(43, Math.round(13 + 30 * Math.sqrt(y / 22))); R(-w, HY + 22 + y, w * 2, 1, c); }
     if (style === 'puffer') for (const y of [36, 47, 58]) { R(-41, HY + y, 82, 1, d); R(-38, HY + y + 2, 76, 1, l); }
     if (style === 'parka') { R(-34, HY + 46, 16, 2, d); R(18, HY + 46, 16, 2, d); R(-30, HY + 30, 2, 40, l); R(28, HY + 30, 2, 40, d); }
     // apertura davanti
-    const inner = style === 'puffer' ? '#17171f' : '#f4f4f4';
+    const inner = style === 'puffer' ? '#17171f' : style === 'maglia' ? c : '#f4f4f4';
     for (let y = 0; y < 52; y++) { const w = Math.max(5, 11 - (y >> 3)); R(-w, HY + 20 + y, w * 2, 1, inner); }
     if (style === 'puffer') {                                        // maglia nera con le barre di un equalizzatore
       [['#ff5a5a', 5], ['#ffd400', 9], ['#7cff4f', 6], ['#4fd8ff', 11], ['#ff6fb5', 7]].forEach(([k, h], i) => R(-7 + i * 3, HY + 50 - h, 2, h, k));
       blob(g, HX - 13, HY + 25, 10, 12, '#1a1a2c'); blob(g, HX + 13, HY + 25, 10, 12, '#1a1a2c'); R(-12, HY + 32, 1, 40, l); R(11, HY + 32, 1, 40, d);
     }
     if (style === 'parka') { R(-13, HY + 22, 6, 50, '#5a7ab8'); R(7, HY + 22, 6, 50, '#48659c'); R(-8, HY + 38, 16, 7, '#2a2a34'); R(-5, HY + 40, 3, 3, '#ff5a36'); R(1, HY + 40, 4, 3, '#f4f4f4'); }
+    if (style === 'tuta') { for (const x of [-34, -30, 30, 34]) R(x, HY + 34, 2, 40, '#f4f4f4'); R(-1, HY + 30, 2, 42, '#f4f4f4'); R(-13, HY + 21, 6, 12, d); R(7, HY + 21, 6, 12, d); for (let y = 30; y < 72; y++) { R(-11, HY + y, 10, 1, c); R(1, HY + y, 10, 1, c); } blob(g, HX, HY + 42, 24, 24, '#ffd400'); blob(g, HX, HY + 42, 16, 16, c); }
+    if (style === 'gilet') { R(-13, HY + 22, 3, 50, d); R(10, HY + 22, 3, 50, d); for (const s of [-1, 1]) R(s < 0 ? -29 : 22, HY + 26, 7, 46, '#e8f0f0'); R(-41, HY + 54, 30, 6, '#e8f0f0'); R(11, HY + 54, 30, 6, '#e8f0f0'); }
+    if (style === 'maglia') { R(-12, HY + 21, 24, 4, d); for (let y = 34; y < 70; y += 9) R(-40, HY + y, 80, 1, d); }
     if (style === 'suit') {
       for (let y = 0; y < 48; y++) { const w = Math.max(1, 13 - (y >> 2)); R(-w - 6, HY + 22 + y, 6, 1, l); R(w, HY + 22 + y, 6, 1, l); }
       R(-3, HY + 24, 6, 5, '#7a3ac8'); R(-2, HY + 29, 4, 30, '#6a2eb4'); for (let y = 32; y < 58; y += 6) R(-2, HY + y, 4, 2, '#b98af0');
@@ -188,128 +284,83 @@ const Rap = (() => {
     else { R(x - mw / 2, my - 1, mw, open + 1, '#5a1420'); R(x - mw / 2 + 1, my - 1, mw - 2, 2, '#f8f4ea'); if (open > 4) R(x - 2, my + open - 2, 5, 2, '#d8576a'); }
     if (L.beard === 'mustache') { R(x - 6, hy + 6, 12, 2, c); R(x - 7, hy + 7, 2, 2, c); R(x + 5, hy + 7, 2, 2, c); }
   }
-  function hat(g, R, a, otto, hy) {
-    if (a.suit) {                                                     // bandana viola
-      blob(g, HX, hy - 13, 28, 16, '#6a35c8'); R(-14, hy - 11, 28, 5, '#6a35c8'); R(-14, hy - 7, 28, 1, '#4a2296');
+  function hat(g, R, L, h, hy) {
+    const c = h.c, d = shade(c || '#000000', 0.76);
+    if (h.k === 'bandana') {
+      blob(g, HX, hy - 13, 28, 16, c); R(-14, hy - 11, 28, 5, c); R(-14, hy - 7, 28, 1, d);
       for (const [x, y] of [[-10, -16], [-4, -19], [3, -16], [8, -12], [-7, -11], [0, -12], [-12, -10]]) { R(x, hy + y, 3, 1, '#f4f0ff'); R(x + 1, hy + y - 1, 1, 3, '#f4f0ff'); }
-      R(-19, hy - 9, 6, 4, '#5a2ab0'); R(-21, hy - 5, 4, 6, '#6a35c8'); R(-17, hy - 4, 3, 8, '#5a2ab0'); return;
+      R(-19, hy - 9, 6, 4, d); R(-21, hy - 5, 4, 6, c); R(-17, hy - 4, 3, 8, d);
+    } else if (h.k === 'cappellino') {                                // con la visiera all'indietro
+      blob(g, HX, hy - 13, 28, 18, c); R(-14, hy - 11, 28, 5, c); blob(g, HX, hy - 7, 14, 5, L.skin); R(-14, hy - 7, 28, 1, d); R(-20, hy - 9, 7, 3, d); R(-1, hy - 22, 2, 2, d);
+    } else if (h.k === 'crocchia') {
+      const k = L.hairColor; blob(g, HX, hy - 24, 16, 13, k); blob(g, HX, hy - 12, 29, 17, k); R(-14, hy - 11, 3, 12, k); R(11, hy - 11, 3, 12, k); R(-6, hy - 19, 12, 1, shade(k, 0.75));
+    } else {
+      blob(g, HX, hy - 14, 28, 20, c); if (h.pon) blob(g, HX + 2, hy - 25, 8, 5, h.pon);
+      if (h.riga) { g.save(); g.globalCompositeOperation = 'source-atop'; R(-14, hy - 18, 28, 2, h.riga); R(-14, hy - 14, 28, 1, shade(h.riga, 0.85)); g.restore(); }
+      R(-15, hy - 12, 30, 6, c); for (let x = -14; x < 15; x += 3) R(x, hy - 12, 1, 6, d); R(-15, hy - 7, 30, 1, d);
     }
-    const c = otto ? '#6d727e' : '#ff6a1f', d = shade(c, 0.76);
-    blob(g, HX, hy - 14, 28, 20, c); if (!otto) blob(g, HX + 2, hy - 25, 8, 5, c);
-    if (otto) { g.save(); g.globalCompositeOperation = 'source-atop'; R(-14, hy - 18, 28, 2, '#e8ecf4'); R(-14, hy - 14, 28, 1, '#a8c0e0'); g.restore(); }
-    R(-15, hy - 12, 30, 6, c); for (let x = -14; x < 15; x += 3) R(x, hy - 12, 1, 6, d); R(-15, hy - 7, 30, 1, d);
   }
 
   // ---------------------------------------------------------------- mani
+  const MANI = {};
   function sleeve(g, x0, y0, x1, y1, w, [c, d]) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n), y = lerp(y0, y1, i / n); rect(g, x - w / 2, y - w / 2, w, w, c); } rect(g, x1 - w / 2, y1 - w / 2, w, 2, d); }
-  function ear(g, R, style, sk, hy, f) {
+  MANI.ear = (g, fit, sk, hy) => { const f = 1;
     // mano all'orecchio: "non vi sento"
-    const x = HX + f * 24; sleeve(g, HX + f * 38, UH, x + f * 3, hy + 18, 15, CLOTH[style]);
+    const x = HX + f * 24; sleeve(g, HX + f * 38, UH, x + f * 3, hy + 18, 15, fit.c);
     const d = shade(sk, 0.8); blob(g, x, hy + 4, 14, 16, sk); for (let i = 0; i < 4; i++) { const fx = x - 7 + i * 4 - (f < 0 ? 0 : 1); rect(g, fx, hy - 13 + Math.abs(i - 1.5) * 2, 3, 14, sk); rect(g, fx + 3, hy - 9, 1, 10, d); } rect(g, x - f * 9 - 1, hy + 1, 4, 8, sk);
-  }
-  function phone(g, R, style, sk, hy, f) {
+  };
+  MANI.phone = (g, fit, sk, hy) => { const f = 1;
     const cord = [], x = HX + f * 17, k = '#3a3f4c', l = '#6a7284';
     for (let i = 0; i < 46; i++) { const y = hy + 20 + i, cx = x - f * (6 + i * 0.5) + Math.sin(i * 1.1) * 3; cord.push([cx, y, i % 6 < 3 ? '#20242e' : l]); }      // filo a ricciolo
-    sleeve(g, HX + f * 40, UH, x + f * 7, hy + 18, 15, CLOTH[style]);
+    sleeve(g, HX + f * 40, UH, x + f * 7, hy + 18, 15, fit.c);
     rect(g, x - 4, hy - 14, 9, 34, k); rect(g, f > 0 ? x + 3 : x - 4, hy - 12, 2, 30, l); blob(g, x - f * 3, hy - 12, 13, 11, k); blob(g, x - f * 5, hy + 18, 14, 11, k); rect(g, x - f * 8 - 1, hy + 16, 2, 4, '#14161c'); for (const [a, b, q] of cord) rect(g, a, b, 3, 1, q);
     for (let i = 0; i < 4; i++) { blob(g, x + f, hy - 3 + i * 4, 13, 4, sk); rect(g, x + f - 5, hy - 1 + i * 4, 11, 1, shade(sk, 0.78)); }
-  }
-  function point(g, R, style, sk) {
+  };
+  MANI.point = (g, fit, sk, hy) => {
     // dito verso l'obiettivo, in scorcio: pugno grande, polpastrello ancora più vicino
-    const b = nod(), x = HX + 24, y = HY + (style === 'suit' ? 25 : 30) - b, d = shade(sk, 0.78);
-    sleeve(g, HX + 40, UH, x + 7, y + 13, 18, CLOTH[style]); if (style === 'suit') rect(g, x - 1, y + 9, 17, 4, '#f4f4f4');
+    const b = nod(), x = HX + 24, y = HY + (fit.style === 'suit' ? 25 : 30) - b, d = shade(sk, 0.78);
+    sleeve(g, HX + 40, UH, x + 7, y + 13, 18, fit.c); if (fit.style === 'suit') rect(g, x - 1, y + 9, 17, 4, '#f4f4f4');
     blob(g, x + 3, y, 24, 20, sk); for (let i = 0; i < 3; i++) rect(g, x + 1 + i * 5, y + 1, 1, 8, d); rect(g, x - 5, y + 7, 14, 3, d); rect(g, x - 6, y + 5, 12, 3, sk);
     blob(g, x - 6, y - 5, 13, 13, d); blob(g, x - 7, y - 6, 12, 12, shade(sk, 1.08)); blob(g, x - 8, y - 9, 6, 3, '#ffe6d8');
-  }
-  function chop(g, R, style, sk, f) {
+  };
+  MANI.chop = (g, fit, sk, hy) => { const f = 1;
     // mano di taglio che conta il tempo
     const b = nod(), x = HX - f * 25, y = HY + 34 + b * 2, d = shade(sk, 0.78);
-    sleeve(g, HX - f * 38, UH, x - f * 3, y + 13, 16, CLOTH[style]); blob(g, x, y, 15, 16, sk); for (let i = 0; i < 4; i++) { rect(g, x - 1 + (f > 0 ? 0 : -14), y - 7 + i * 4, 15, 3, sk); rect(g, x - 1 + (f > 0 ? 0 : -14), y - 4 + i * 4, 14, 1, d); } rect(g, x - 2, y - 11, 4, 7, sk);
-  }
-  function up(g, R, style, sk) {
-    const s = silent ? 0 : side * 2, x = HX + 34 + s, y = HY - 16; sleeve(g, HX + 34, HY + 42, x, y + 14, 14, CLOTH[style]); blob(g, x, y, 14, 14, sk);
+    sleeve(g, HX - f * 38, UH, x - f * 3, y + 13, 16, fit.c); blob(g, x, y, 15, 16, sk); for (let i = 0; i < 4; i++) { rect(g, x - 1 + (f > 0 ? 0 : -14), y - 7 + i * 4, 15, 3, sk); rect(g, x - 1 + (f > 0 ? 0 : -14), y - 4 + i * 4, 14, 1, d); } rect(g, x - 2, y - 11, 4, 7, sk);
+  };
+  MANI.up = (g, fit, sk, hy) => {
+    const s = silent ? 0 : side * 2, x = HX + 34 + s, y = HY - 16; sleeve(g, HX + 34, HY + 42, x, y + 14, 14, fit.c); blob(g, x, y, 14, 14, sk);
     for (let i = 0; i < 4; i++) { rect(g, x - 7 + i * 4, y - 16 + Math.abs(i - 1.5) * 2, 3, 13, sk); } rect(g, x - 11, y - 3, 5, 4, sk);
-  }
-  function crossed(R, style) {
-    const [c, d, l] = CLOTH[style]; R(-38, HY + 44, 76, 12, c); R(-38, HY + 44, 76, 1, l); R(-38, HY + 56, 76, 2, d); R(-30, HY + 53, 62, 11, c); R(-30, HY + 53, 62, 1, d); R(-30, HY + 64, 62, 1, d);
+  };
+  // la banana fa da microfono
+  MANI.mic = (g, fit, sk, hy, m) => {
+    const x = HX + 14, y = hy + 21 - Math.round((m || 0) * 2); sleeve(g, HX + 38, UH, x + 5, y + 12, 15, fit.c);
+    for (let i = 0; i < 24; i++) { const u = i / 23, bx = x - 7 + Math.sin(u * 2.4) * 7; rect(g, bx - 2, y - 11 + i, i < 2 || i > 21 ? 3 : 6, 1, i < 2 || i > 21 ? '#6a4a1c' : '#ffd93a'); rect(g, bx + 2, y - 11 + i, 2, 1, i < 2 || i > 21 ? '#6a4a1c' : '#d8a81c'); }
+    blob(g, x, y + 5, 15, 14, sk); for (let i = 0; i < 3; i++) rect(g, x - 7, y + 2 + i * 4, 10, 1, shade(sk, 0.78));
+  };
+  function crossed(R, [c, d, l]) {
+    R(-38, HY + 44, 76, 12, c); R(-38, HY + 44, 76, 1, l); R(-38, HY + 56, 76, 2, d); R(-30, HY + 53, 62, 11, c); R(-30, HY + 53, 62, 1, d); R(-30, HY + 64, 62, 1, d);
     R(-34, HY + 46, 10, 6, d); R(24, HY + 58, 8, 5, d);
   }
 
-  // figura intera: i due, schiena contro schiena, con il passo di molleggio
-  function couple(g) {
-    const n = nod() > 1, arms = [silent ? 'down' : 'hip', silent ? 'down' : felt % 8 < 4 ? 'point' : 'forward'];
-    const O = { ...ottoLook(), top: 'parka', topColor: CLOTH.puffer[0], acc: 'beanie', accColor: '#6d727e', bottom: 'pants', bottomColor: '#17171f', sunhat: false };
-    const G2 = { ...GINO, glasses: 'round', top: 'parka', topColor: CLOTH.parka[0], acc: 'beanie', accColor: '#ff6a1f' };
-    for (const [L, x, f] of [[O, 156, 0], [G2, 244, 1]].reverse()) {
-      const far = !!f !== (rapper === 1) ? 0 : 1; bodyG.clearRect(0, 0, 64, 72);
-      drawChar(bodyG, 32, 64, { a: arms, l: n ? 'crouch' : side > 0 ? 'wide' : 'stand', h: n ? 'nod' : '', dy: n ? 1 : 0, f: silent && f && quiet > 2.5 ? 1 : f ? 0 : 1, happy: far === 1 && mouth > 0.4 }, L, t);
+  // figura intera: i due, uno accanto all'altro, con il passo di molleggio
+  function couple(g, sh) {
+    const n = nod() > 1, hook = sh.sync, arms = who => silent ? ['down', 'down'] : hook ? (felt % 4 < 2 ? ['up', 'up'] : ['out', 'out']) : who === voice ? ['hip', felt % 8 < 4 ? 'point' : 'forward'] : ['hip', 'hip'];
+    sh.pair.forEach((who, i) => {
+      const L = lookOf(who), f = clip.fits[who], x = i ? 246 : 154, beanie = f.hat.k !== 'crocchia';
+      const D = { ...L, glasses: L.glasses === 'aviator' ? 'round' : L.glasses, top: f.style === 'puffer' || f.style === 'parka' ? 'parka' : f.style === 'maglia' ? 'sweater' : 'jacket', topColor: f.c[0], pattern: 'none', acc: !beanie ? 'none' : f.hat.k === 'cappellino' ? 'capBack' : 'beanie', accColor: f.hat.c || '#ffffff', bottom: 'pants', bottomColor: who === 'gino' ? '#26262e' : '#17171f', sunhat: false };
+      bodyG.clearRect(0, 0, 64, 72);
+      drawChar(bodyG, 32, 64, { a: arms(who), l: n ? 'crouch' : side > 0 ? 'wide' : 'stand', h: n ? 'nod' : '', dy: n ? 1 : 0, f: silent && who === 'gino' && quiet > 2.5 ? !!i : !i, happy: (hook || who === voice) && mouth > 0.4 }, D, t);
       rect(g, x - 26, 194, 52, 4, 'rgba(0,0,0,0.35)'); g.drawImage(bodyCv, x - 32 * 5 + (silent ? 0 : side * 2), 196 - 64 * 5, 64 * 5, 72 * 5);
-    }
+    });
   }
-
-  // ---------------------------------------------------------------- set: disegnati una volta e tenuti da parte
-  const sets = {};
-  function background(name) { if (!sets[name]) { const [c, g] = mk(BW, BH); SETS[name](g, mulberry32(8)); sets[name] = c; } return sets[name]; }
-  const bands = (g, y0, y1, a, b, n = 10) => { for (let i = 0; i < n; i++) rect(g, 0, Math.round(y0 + (y1 - y0) * i / n), BW, Math.ceil((y1 - y0) / n) + 1, mixHex(a, b, i / (n - 1))); };
-  const GLY = { 8: ['111', '101', '111', '101', '111'], P: ['111', '101', '111', '100', '100'], M: ['10001', '11011', '10101', '10001', '10001'], B: ['110', '101', '110', '101', '110'], U: ['101', '101', '101', '101', '111'], S: ['111', '100', '111', '001', '111'], I: ['1', '1', '1', '1', '1'], N: ['1001', '1101', '1011', '1001', '1001'], E: ['111', '100', '110', '100', '111'], A: ['111', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], K: ['101', '101', '110', '101', '101'], ' ': ['0', '0', '0', '0', '0'] };
-  function sign(g, s, x, y, k, col) { for (const ch of s) { const G = GLY[ch]; G.forEach((r, j) => [...r].forEach((b, i) => { if (b === '1') rect(g, x + i * k, y + j * k, k, k, col); })); x += (G[0].length + 1) * k; } }
-  function boxes(g, r, x, y, w, h) { while (w > 14) { const bw = 14 + Math.floor(r() * 18), bh = Math.min(h, 12 + Math.floor(r() * (h - 10))); if (bw > w) break; const c = mixHex('#8a6238', '#c49a62', r()); rect(g, x, y - bh, bw, bh, c); rect(g, x, y - bh, bw, 1, '#e0bc88'); rect(g, x + (bw >> 1) - 2, y - bh, 4, bh, 'rgba(240,220,170,0.45)'); rect(g, x + bw - 1, y - bh, 1, bh, 'rgba(0,0,0,0.3)'); x += bw + 1; w -= bw + 1; } }
-
-  const SETS = {
-    // retro del capannone: lamiera blu in fuga verso l'alto, cielo bianco, palo della luce
-    lamiera(g) {
-      bands(g, 0, BH, '#e6edf4', '#c4d2e0');
-      rect(g, 62, 0, 5, 120, '#6b5a4a'); rect(g, 40, 14, 48, 4, '#5a4a3c'); rect(g, 44, 9, 3, 5, '#8a98a8'); rect(g, 80, 9, 3, 5, '#8a98a8'); rect(g, 68, 26, 9, 14, '#7f8c9a');
-      for (let x = 0; x < 190; x++) { rect(g, x, 12 + Math.round(8 * Math.sin(Math.PI * x / 190)), 1, 1, '#4a4a55'); rect(g, x, 34 + Math.round(7 * Math.sin(Math.PI * x / 190)), 1, 1, '#4a4a55'); }
-      for (let x = 60; x < BW; x++) {                                 // il bordo del tetto scende verso il fondo a sinistra
-        const y = Math.round(150 - (x - 60) * 0.5), u = (x - 60) / (BW - 60), p = 5 + u * 13, m = ((x - 60) % p) / p, c = m < 0.18 ? '#1e2f86' : m < 0.32 ? '#5870d8' : m < 0.8 ? '#3a50bc' : '#2c3f9e';
-        rect(g, x, y, 1, BH - y, c); rect(g, x, y, 1, 5, '#22348f'); rect(g, x, y + 5, 1, 1, '#7f94ec'); const yy = Math.round(y + 64 + u * 26); rect(g, x, yy, 1, 2, '#1a2870');
-      }
-      rect(g, 0, 176, 60, 50, '#8a939c'); rect(g, 0, 174, 60, 2, '#a8b0b8');
-    },
-    // cemento a grana grossa con la targa
-    muro(g, r) {
-      rect(g, 0, 0, BW, BH, '#b9b4a8'); const C = ['#cfcabe', '#a39d90', '#8f897c', '#dcd8ce', '#c4b8a0'];
-      for (let i = 0; i < 5200; i++) rect(g, Math.floor(r() * BW), Math.floor(r() * BH), 1 + (r() < 0.35), 1, C[Math.floor(r() * 5)]);
-      rect(g, 0, 118, BW, 5, '#7d776a'); rect(g, 0, 123, BW, 1, '#e4e0d6'); rect(g, 52, 0, 5, 118, '#7d776a'); rect(g, 57, 0, 1, 118, '#e4e0d6'); rect(g, 214, 124, 5, 102, '#7d776a');
-      rect(g, 80, 28, 138, 74, '#3a4048'); rect(g, 80, 28, 138, 2, '#6a727c'); rect(g, 87, 35, 124, 60, '#8fd3e4'); rect(g, 87, 35, 124, 13, '#b4e6f0'); rect(g, 87, 91, 124, 4, '#6fb4c8');
-      sign(g, '8PM', 98, 42, 6, '#5d9aac'); sign(g, '8PM', 96, 40, 6, '#2c4452'); sign(g, 'BUSINESS PARK', 96, 78, 2, '#2c4452');
-    },
-    // ingresso degli uffici: porte a vetri aperte, neon, estintore
-    porta(g) {
-      rect(g, 0, 0, BW, BH, '#7a6a5a'); rect(g, 0, 0, BW, 20, '#5a4030'); for (let x = 0; x < BW; x += 26) rect(g, x, 0, 1, 20, '#43301f');
-      rect(g, 96, 24, 208, BH, '#b8bcb4'); rect(g, 96, 24, 208, 44, '#d8dcd4'); for (let i = 0; i < 6; i++) rect(g, 96 + i * 42, 24, 1, 44, '#b4b8b0'); rect(g, 96, 46, 208, 1, '#b4b8b0'); rect(g, 150, 30, 60, 10, '#fbfff4'); rect(g, 236, 32, 40, 7, '#8a8e88'); for (let y = 0; y < 7; y += 2) rect(g, 238, 32 + y, 36, 1, '#5a5e58');
-      rect(g, 96, 68, 208, 2, '#9a9e96'); rect(g, 158, 82, 52, 38, '#7f8a92'); rect(g, 161, 85, 46, 32, '#dfe6ea'); rect(g, 96, 180, 208, 46, '#6f7d86');
-      rect(g, 276, 104, 10, 26, '#d8262a'); rect(g, 278, 100, 6, 4, '#2a2a30'); rect(g, 284, 101, 5, 2, '#2a2a30'); rect(g, 278, 110, 6, 7, '#f4f4f4');
-      for (const [x, s] of [[20, 1], [300, -1]]) { rect(g, x, 20, 80, BH, '#c4ccd2'); rect(g, x + 6, 26, 68, BH, '#5d7480'); rect(g, x + 6, 26, 68, 60, '#7d97a4'); for (let y = 26; y < BH; y++) { const q = x + 14 + ((y * 0.35) | 0) % 50; rect(g, q, y, 6, 1, 'rgba(255,255,255,0.16)'); } rect(g, s > 0 ? x + 66 : x + 10, 112, 4, 40, '#e8eef2'); }
-      rect(g, 92, 20, 5, BH, '#e0e6ea'); rect(g, 303, 20, 5, BH, '#e0e6ea'); rect(g, 0, 20, BW, 5, '#dfe5e9');
-    },
-    // magazzino: scaffali di scatole, rete, lampada
-    magazzino(g, r) {
-      bands(g, 0, 170, '#1e2028', '#3a3c44'); rect(g, 0, 170, BW, 56, '#6a6a68'); for (let i = 0; i < 5; i++) rect(g, 0, 174 + i * i * 3, BW, 1, '#5c5c5a');
-      for (let y = 4; y < 26; y += 4) for (let x = (y >> 2) % 2 * 4; x < BW; x += 8) { rect(g, x, y, 2, 1, '#565a64'); rect(g, x + 4, y + 2, 2, 1, '#565a64'); }
-      rect(g, 0, 28, BW, 3, '#70747e');
-      for (const [x, w] of [[14, 128], [156, 108], [280, 116]]) { for (const y of [78, 122, 168]) { boxes(g, r, x + 5, y, w - 8, 34); rect(g, x, y, w, 4, '#d8782a'); rect(g, x, y + 4, w, 1, '#8a4612'); } for (const q of [x, x + w - 4]) { rect(g, q, 36, 4, 136, '#2e4f8f'); rect(g, q, 36, 1, 136, '#5a7cc0'); } }
-      blob(g, 200, 14, 54, 14, '#5a5e90'); blob(g, 200, 13, 42, 9, '#c8ccff'); blob(g, 200, 13, 28, 5, '#ffffff');
-      for (let y = 40; y < 170; y += 12) { rect(g, 268, y, 8, 6, '#ffd400'); rect(g, 268, y + 6, 8, 6, '#1c1c1c'); }
-    },
-    // scrivania di notte: veneziana, monitor, lampada
-    scrivania(g) {
-      bands(g, 0, BH, '#14141f', '#262438'); for (let y = 10; y < 120; y += 6) { rect(g, 18, y, 118, 4, '#3c4a6a'); rect(g, 18, y, 118, 1, '#5a6c94'); } rect(g, 14, 6, 126, 3, '#6a7690'); rect(g, 76, 6, 1, 116, '#1a2030');
-      rect(g, 296, 84, 84, 62, '#4a4c54'); rect(g, 302, 90, 72, 48, '#0f2a24'); for (let i = 0; i < 7; i++) rect(g, 306, 95 + i * 6, 20 + (i * 17) % 42, 2, '#5fd8a0'); rect(g, 330, 146, 16, 10, '#3a3c44'); rect(g, 0, 156, BW, 70, '#5a4030'); rect(g, 0, 156, BW, 2, '#8a6648');
-    },
-    // l'altro capo del filo: pannelli di sughero e foglietti
-    centralino(g, r) {
-      bands(g, 0, BH, '#5a6a5c', '#3e4a42'); rect(g, 24, 16, 190, 118, '#7a5a38'); rect(g, 29, 21, 180, 108, '#b88a58'); for (let i = 0; i < 700; i++) rect(g, 29 + r() * 178, 21 + r() * 106, 1, 1, r() < 0.5 ? '#a0744a' : '#cfa06a');
-      for (let i = 0; i < 12; i++) { const x = 36 + (i % 6) * 29, y = 28 + (i / 6 | 0) * 50 + (i * 7) % 11; rect(g, x, y, 20, 24, ['#f4f4ec', '#ffe98a', '#bfe4ff', '#ffc4d8'][i % 4]); for (let k = 0; k < 4; k++) rect(g, x + 3, y + 6 + k * 4, 8 + (i * k) % 7, 1, '#8a8a8a'); rect(g, x + 9, y, 2, 2, '#e53935'); }
-      rect(g, 262, 0, 120, BH, '#8c948e'); for (let y = 8; y < BH; y += 44) { rect(g, 266, y, 112, 40, '#a4aca6'); rect(g, 266, y, 112, 1, '#c8d0ca'); rect(g, 310, y + 12, 24, 4, '#5a625c'); }
-    },
-    // sala riunioni: pannelli marroni, solo per il drop
-    riunioni(g) {
-      bands(g, 0, BH, '#8a7462', '#66523f'); for (const x of [30, 132, 234, 336]) { rect(g, x, 0, 3, BH, '#3a2c20'); rect(g, x + 3, 0, 1, BH, '#a8907a'); } rect(g, 250, 22, 72, 50, '#e8ecee'); rect(g, 250, 72, 72, 3, '#9aa0a4'); for (let i = 0; i < 5; i++) rect(g, 260 + i * 12, 64 - i * 7, 8, 4 + i * 7, i === 4 ? '#7a3ac8' : '#9ab0c8');
-      rect(g, 0, 172, BW, 54, '#4a2e1c'); rect(g, 0, 172, BW, 2, '#8a5c38');
-    },
-  };
-  return { enter, onBeat, update, render, drop, next, show: cut, SHOTS, debug: () => ({ shot, cuts, bars, felt, half, zoom, mouth, silent, dropBars }) };
+  // il collega che passa dietro con la tazza e rovina l'inquadratura
+  function passerby(g) {
+    const u = shotT / 4.5; if (u > 1) return; const step = Math.floor(shotT * 3) % 2, x = gag.dal > 0 ? lerp(420, -20, u) : lerp(-20, 420, u);
+    bodyG.clearRect(0, 0, 64, 72); drawChar(bodyG, 32, 64, { a: ['down', 'forward'], l: step ? 'wide' : 'stand', dy: step, prop: 'mug', f: gag.dal > 0 }, gag.look, t);
+    g.drawImage(bodyCv, Math.round(x) - 32 * 7, 214 - 64 * 7, 64 * 7, 72 * 7);
+  }
+  const show = (set, lay, A = 'otto', o) => { gag = null; cut(makeShot(set, lay, A, o), 4); };
+  return { enter, onBeat, onReturn, onTempo, update, render, drop, next, pausa, show, gag: n => gagShot(n), debug: () => ({ clip: clip && { n: clip.n, sets: clip.sets, ora: clip.ora, guest: clip.guest }, set: shot && shot.set, lay: shot && shot.lay, key: shot && shot.key, inHook, gag: gag && gag.k, cuts, bars, felt, half, zoom, mouth, silent, dropBars }) };
 })();
 window.Rap = Rap;

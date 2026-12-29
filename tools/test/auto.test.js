@@ -20,10 +20,10 @@ function setup() {
       LOG: [], vtime: () => env.now,
       on: (ev, f) => { (handlers[ev] = handlers[ev] || []).push(f); },
     },
-    Stage: { on: false, bar: 0, dropUntil: 0, drop(src, dest) { env.dest = dest; } },
+    Stage: { on: false, bar: 0, dropUntil: 0, drop(src, dest) { env.dest = dest; }, cut(silent, dest) { env.dest = dest; } },
     Director: { trans: null, dance: null, pending: null, world: 'bologna', bar: 0, chapterStart: 0, now: () => env.now, barsFor: s => s / 2, depart() { env.trips++; this.trans = { dest: 'marte' }; } },
     Friends: { cur: null, meet(id) { this.cur = { id }; } }, trips: 0,
-    Hourglass: { reset() {} }, Teatro: { enter() {} }, Club: { enter() {} }, Rap: { enter() {} },
+    Hourglass: { reset() {} }, Teatro: { enter() {} }, Club: { enter() {} }, Rap: { enter() {}, pausa() { const b = env.pausa; env.pausa = false; return b; } },
     btn: { textContent: '' },
   };
   const sb = {
@@ -238,4 +238,12 @@ test('il rap porta alla sua scena solo se lo dice YAMNet, ci resta sui drop e tr
   emit('drop', {}); run(120, rap('rap')); assert.strictEqual(A.view, 'rap');
   run(8, () => { quiet(); S.isMusic = false; S.genre = null; S.scene = null; }); assert.strictEqual(A.view, 'rap');
   run(3, () => { rap(null)(); S.genre = 'funk'; }); assert.notStrictEqual(A.view, 'rap', 'con un altro genere si esce');
+});
+
+test('ogni tanto il video rap fa una pausa di un minuto sul palco, poi riprende', () => {
+  const { A, S, env, run, music } = setup();
+  const rap = () => { music(); S.isMusic = true; S.music = 0.9; S.genre = 'hiphop'; S.scene = 'rap'; };
+  run(5, rap); assert.strictEqual(A.view, 'rap');
+  env.pausa = true; run(1, rap); assert.strictEqual(A.view, 'stage'); assert.strictEqual(env.dest, 'newyork');
+  run(50, rap); assert.strictEqual(A.view, 'stage'); run(12, rap); assert.strictEqual(A.view, 'rap');
 });

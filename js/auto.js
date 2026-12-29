@@ -10,7 +10,7 @@
 const Auto = {
   pref: 'auto',                 // auto | stage | adventure | theatre | club | rap | clock (tutti tranne auto sono manuali)
   view: 'clock', since: 0, reason: 'standby',
-  lockedT: 0, lockT: 0, foundRiff: false, changeUntil: 0, coolUntil: 0, waitT: 0, friend: false, outings: 0,
+  lockedT: 0, lockT: 0, foundRiff: false, changeUntil: 0, coolUntil: 0, waitT: 0, friend: false, outings: 0, rapUntil: 0,
   fullTrips: true,              // i viaggi li decide la regia (js/director.js)
 
   // soglie, in secondi
@@ -21,6 +21,7 @@ const Auto = {
   COOL: 14,         // un'uscita dura almeno 14 s; il viaggio di più, finché arriva
   WAIT_MAX: 45,     // rete di sicurezza: oltre, si torna sul palco comunque
   DWELL: 6,         // ogni vista resta almeno 6 s, per non sfarfallare
+  RAP_BREAK: 60,    // quanto dura la pausa dal video rap
   RIFF_BARS: 24,    // se in 24 battute non trova un riff, va sul palco lo stesso
 
   now() { return performance.now() / 1000; },
@@ -79,7 +80,12 @@ const Auto = {
 
     // rap: decide YAMNet, perché il genere dedotto dal solo ritmo scambia spesso la techno per rap (nei demo YAMNet non c'è: la scena è scritta nel brano, js/demo.js).
     // Come nel club, si resta tra un brano e l'altro e si esce quando il genere diventa un altro
-    if (S.scene === 'rap' && this.heard()) return this.show('rap', 'rap');
+    if (S.scene === 'rap' && this.heard()) {
+      // un album intero nel video stanca: ogni 3 canzoni circa un minuto di palco a New York, dove balla Kay
+      if (this.view === 'rap' && Rap.pausa()) { this.rapUntil = t + this.RAP_BREAK; this.show('stage', 'pausa dal video'); Stage.cut(true, 'newyork'); return; }
+      if (this.view === 'stage' && this.rapUntil && (t < this.rapUntil || Stage.bar < Stage.dropUntil)) return;
+      this.rapUntil = 0; return this.show('rap', 'rap');
+    }
     if (this.view === 'rap' && (S.quietFor > 0 || !S.genre || S.genre === 'hiphop' || !this.heard())) return;
 
     // club: l'elettronica sta tutta qui, anche senza un tempo sicuro, perché la scena non balla sul battito.
