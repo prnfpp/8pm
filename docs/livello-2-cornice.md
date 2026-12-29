@@ -20,13 +20,14 @@ La regia è pensata per DJ set e live: il **palco** è la vista principale, l'**
 | Drop durante un'uscita | Palco | Subito, senza attese. Se Otto era in viaggio, atterra nel mondo dove stava andando |
 | Cambio di canzone, tempo o genere | Avventura | Un'uscita, ma solo dopo almeno 20 s di palco |
 | Classica | Teatro | Quando YAMNet è sicura per 4 s, di solito 4 s dopo il risveglio. Resta tra un pezzo e l'altro (inchino e applausi) e nessun drop o cambio di tempo la interrompe. Esce circa 11 s dopo che parte un altro genere |
+| Rap | Video rap | Quando YAMNet dà al rap più di 0,4 per 4 s. Resta tra un brano e l'altro e sui drop. Esce circa 12 s dopo che parte un altro genere |
 | Non è musica | Orologio | Dopo 30 s senza un ritmo che si ripete (voci, rumore), anche se il BPM era agganciato. Per risvegliarlo serve di nuovo un ritmo |
 
 Con la musica lenta i drop non contano: il viaggio continua fino all'arrivo. `?regia=vecchia` riporta la regia di prima (`js/auto-vecchia.js`), per confrontarle sugli stessi brani.
 
 Tutte le soglie sono in cima a `js/auto.js` e si cambiano in un punto solo.
 
-Il pulsante modalità (tasto **P**) gira tra **auto → palco → avventura → teatro → orologio**. Le quattro manuali bloccano la regia.
+Il pulsante modalità (tasto **P**) gira tra **auto → palco → avventura → teatro → club → rap → orologio**. Le sei manuali bloccano la regia.
 
 ### Come si è comportata sui brani demo
 

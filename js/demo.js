@@ -4,8 +4,8 @@
 const Demo = (() => {
   const TRACKS = {
     edm:     { name: 'Elettronica 124', bpm: 124 },
-    boombap: { name: 'Rap boom bap 88', bpm: 88 },
-    trap:    { name: 'Trap 140', bpm: 140 },
+    boombap: { name: 'Rap boom bap 88', bpm: 88, scene: 'rap' },
+    trap:    { name: 'Trap 140', bpm: 140, scene: 'rap' },
     ballad:  { name: 'Ballata lenta 68', bpm: 68 },
   };
 

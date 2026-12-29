@@ -29,4 +29,22 @@ function wpick(items, weights) {
   for (let i = 0; i < items.length; i++) { r -= Math.max(0, weights[i]); if (r <= 0) return items[i]; }
   return items[items.length - 1];
 }
+// lo schermo resta acceso finché serve() dice di sì, come durante un video. Il browser toglie il blocco ogni volta che la pagina
+// va in secondo piano (e a volte con poca batteria): si richiede appena torna visibile, a ogni tocco e comunque ogni 10 s
+function schermoAcceso(serve) {
+  if (!navigator.wakeLock) return () => {};      // serve https; su iPhone e iPad da iOS 16.4
+  let lock = null, asking = false;
+  const check = async () => {
+    if (asking) return;
+    if (!serve()) { if (lock) lock.release().catch(() => {}); lock = null; return; }
+    if (document.hidden || (lock && !lock.released)) return;
+    asking = true;
+    try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => setTimeout(check, 1000)); } catch (e) { lock = null; }
+    asking = false;
+    if (!serve()) check();
+  };
+  for (const ev of ['visibilitychange', 'fullscreenchange', 'webkitfullscreenchange', 'pointerdown']) document.addEventListener(ev, check);
+  setInterval(check, 10000); check();
+  return check;
+}
 const W = 320, H = 180, GROUND = 148, CX = 96, PX = 28;

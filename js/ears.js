@@ -43,7 +43,7 @@ const Ears = (() => {
     lead: 0,                     // anticipo delle immagini in secondi, per schermi e proiettori in ritardo
     deadFor: 0, device: '',      // secondi di silenzio digitale (microfono muto o bloccato), nome del microfono in uso
     music: null, isMusic: false, // da YAMNet (js/mente.js): quanto sembra musica (null: non disponibile), e se lo è di sicuro
-    scene: null, waltz: false,   // sempre da YAMNet: 'teatro' per la classica; e se il ritmo è in 3/4
+    scene: null, waltz: false,   // sempre da YAMNet: 'teatro' per la classica, 'rap' per il rap; e se il ritmo è in 3/4
   };
   // parametri tarati sul banco di prova (tools/bench)
   const TUNE = { neural: true, learned: true, center: 108, width: 0.9, h2: 0.5, h4: 0, hh: 0, decay: 0.9, margin: 0.5, voiceGate: true, hit: 0.6, clap: 1.5, half: 1.15 };   // voiceGate: false dove si sa già che c'è musica (scuola)

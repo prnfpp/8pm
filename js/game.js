@@ -22,7 +22,9 @@ const Clock = {
 };
 const inTeatro = () => typeof Auto !== 'undefined' && Auto.view === 'theatre';
 const inClub = () => typeof Auto !== 'undefined' && Auto.view === 'club';
-function beatAny(inBar) { Stage.track(inBar); if (inTeatro()) return Teatro.onBeat(inBar); if (inClub()) return; if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
+const inRap = () => typeof Auto !== 'undefined' && Auto.view === 'rap';
+const scena = () => inClub() ? Club : inRap() ? Rap : null;      // scene con un drop e un cambio propri
+function beatAny(inBar) { Stage.track(inBar); if (inTeatro()) return Teatro.onBeat(inBar); if (inClub()) return; if (inRap()) return Rap.onBeat(inBar); if (Stage.on) { Stage.onBeat(inBar); return; } Game.onBeat(inBar); if (inBar === 0) Director.onBar(); Director.onBeat(inBar); }
 
 // ---------------------------------------------------------------- stato del gioco
 const Game = {
@@ -369,10 +371,10 @@ window.Game = Game;
 Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBar); });
 // la regia sta per portare Otto sul palco (la regia vecchia non lo dice)
 const sale = () => Auto.goingToStage && Auto.goingToStage();
-Ears.on('riff', d => inClub() || sale() || Director.requestDance('riff', d.bars));
-Ears.on('return', d => inClub() || sale() || Director.requestDance('return', d.bars));
-Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.armed = false; Stage.tension = 0; Stage.buildBeat = -1; if (inClub()) return Club.drop(); if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); if (Auto.takesDrop && Auto.takesDrop()) return; Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
-Ears.on('surge', d => inTeatro() || inClub() ? null : Stage.on ? Stage.surge() : sale() || Director.requestDance('surge', d.bars));
+Ears.on('riff', d => scena() || sale() || Director.requestDance('riff', d.bars));
+Ears.on('return', d => scena() || sale() || Director.requestDance('return', d.bars));
+Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.armed = false; Stage.tension = 0; Stage.buildBeat = -1; if (scena()) return scena().drop(); if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); if (Auto.takesDrop && Auto.takesDrop()) return; Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
+Ears.on('surge', d => inTeatro() || scena() ? null : Stage.on ? Stage.surge() : sale() || Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => { if (!sober()) Game.buildup(); });
 Ears.on('silence', () => { Stage.count = 0; Stage.armed = false; Director.onSilence(); });
 Ears.on('lock', d => { setStatus(`Ritmo agganciato: ${d.bpm} BPM.`); Director.onLock(false); });
@@ -402,7 +404,7 @@ function updateDom(t) {
   const S = Ears.S;
   $('bpm').textContent = S.locked ? Math.round(S.bpm) : (S.running ? '…' : '--');
   const Wd = WORLDS[Game.worldId], v = Game.visit;
-  $('place').textContent = Auto.view === 'theatre' ? (S.waltz ? 'Sala da ballo' : 'Teatro') : Auto.view === 'club' ? 'Club' : Director.trans && Director.trans.stage === 'travel' ? `in ${VEHICLES[Director.trans.via].name}` : (Wd ? Wd.name : '--');
+  $('place').textContent = Auto.view === 'theatre' ? (S.waltz ? 'Sala da ballo' : 'Teatro') : Auto.view === 'club' ? 'Club' : inRap() ? 'Video rap' : Director.trans && Director.trans.stage === 'travel' ? `in ${VEHICLES[Director.trans.via].name}` : (Wd ? Wd.name : '--');
   $('coins').textContent = Game.collected;
   $('lvl').style.width = (clamp(1 + Math.log10(S.rms / 0.3 + 1e-9) / 2.5) * 100).toFixed(0) + '%';
   if (S.mode === 'mic' && !S.locked && !Midi.state().receiving && Auto.view === 'clock') setStatus(micStatus(S));
@@ -466,11 +468,11 @@ $('btnMic').onclick = () => begin('mic');
 $('btnPc').onclick = () => begin('screen');
 Ears.on('ended', d => { Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus(d.mic ? 'Il microfono si è scollegato: premi di nuovo “Avvia microfono”.' : 'Condivisione dell\'audio interrotta.'); });
 document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => begin('demo', b.dataset.demo));
-$('btnStop').onclick = () => { Ears.stop(); Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus('Fermato.'); };
+$('btnStop').onclick = () => { Ears.stop(); sveglio(); Clock.fNext = 0; Director.init(); $('overlay').style.display = 'flex'; setStatus('Fermato.'); };
 $('btnNew').onclick = () => { Game.look = randomLook(); Game.burst(CX, GROUND - 10, ['#ffffff'], 20, 30); Game.emote('!'); };
-$('btnDance').onclick = () => inClub() ? Club.drop() : Stage.on ? Stage.newRoutine('drop') : Director.requestDance('manual', 4);
-$('btnTrip').onclick = () => { if (inClub()) Club.next(); else if (Stage.on) Stage.cut(false); else if (!Director.trans) Director.depart(); };
-$('btnDrop').onclick = () => inClub() ? Club.drop() : Stage.on ? Stage.drop('manuale') : Auto.takesDrop && Auto.pref === 'auto' && Auto.view === 'adventure' ? Auto.onDrop('manuale') : Director.requestDance('drop', 8);
+$('btnDance').onclick = () => scena() ? scena().drop() : Stage.on ? Stage.newRoutine('drop') : Director.requestDance('manual', 4);
+$('btnTrip').onclick = () => { if (scena()) scena().next(); else if (Stage.on) Stage.cut(false); else if (!Director.trans) Director.depart(); };
+$('btnDrop').onclick = () => scena() ? scena().drop() : Stage.on ? Stage.drop('manuale') : Auto.takesDrop && Auto.pref === 'auto' && Auto.view === 'adventure' ? Auto.onDrop('manuale') : Director.requestDance('drop', 8);
 $('btnCount').onclick = () => Stage.startCount();
 function setMode(stage) {
   Stage.on = stage; Friends.reset();
@@ -480,6 +482,9 @@ function setMode(stage) {
 }
 $('btnMode').onclick = () => Auto.cycle();
 $('btnFull').onclick = () => { const w = $('wrap'); if (document.fullscreenElement) document.exitFullscreen(); else (w.requestFullscreen || w.webkitRequestFullscreen).call(w); };
+// niente risparmio energetico mentre 8PM ascolta, a schermo intero (anche solo come orologio) e nella cornice
+const sveglio = schermoAcceso(() => Ears.S.running || !!(document.fullscreenElement || document.webkitFullscreenElement) || document.body.classList.contains('cornice'));
+Ears.on('start', d => { Ears.S.scene = (d.demo && Demo.TRACKS[d.demo].scene) || null; sveglio(); }); Ears.on('ended', sveglio);
 setMode(true);
 // ritardo dello schermo: le immagini partono in anticipo di tanto quanto lo schermo le mostra in ritardo
 function setLead(ms, say) {
@@ -544,6 +549,7 @@ function frame() {
     if (Auto.view === 'clock') { Hourglass.update(dt); Hourglass.render(g); }
     else if (Auto.view === 'theatre') { Clock.update(t); Teatro.update(dt); Teatro.render(g); }
     else if (Auto.view === 'club') { Clock.update(t); Club.update(dt); Club.render(g); Stage.drawCount(); }
+    else if (Auto.view === 'rap') { Clock.update(t); Rap.update(dt); Rap.render(g); Stage.drawCount(); }
     else { Clock.update(t); Game.update(t, dt); Game.render(t); }
     updateDom(t);
   }

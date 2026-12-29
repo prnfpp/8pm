@@ -33,11 +33,8 @@ export async function openCam(v, facing = 'user') {
 export async function camCount() { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length; }
 export function closeCam(v) { if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; } }
 
-let lock = null;
-export function stayAwake(on) {
-  if (!on) { if (lock) lock.release().catch(() => {}); lock = null; }
-  else if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => lock = l).catch(() => {});
-}
+let awake = false, check = null;
+export function stayAwake(on) { awake = on; if (check) check(); else if (on) check = schermoAcceso(() => awake); }      // js/util.js
 
 // ---------------------------------------------------------------- riconoscimento
 // Il modello riduce il fotogramma a un quadratino: chi è lontano, in un video largo, diventa troppo piccolo.

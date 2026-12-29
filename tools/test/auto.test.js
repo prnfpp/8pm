@@ -23,11 +23,11 @@ function setup() {
     Stage: { on: false, bar: 0, dropUntil: 0, drop(src, dest) { env.dest = dest; } },
     Director: { trans: null, dance: null, pending: null, world: 'bologna', bar: 0, chapterStart: 0, now: () => env.now, barsFor: s => s / 2, depart() { env.trips++; this.trans = { dest: 'marte' }; } },
     Friends: { cur: null, meet(id) { this.cur = { id }; } }, trips: 0,
-    Hourglass: { reset() {} }, Teatro: { enter() {} }, Club: { enter() {} },
+    Hourglass: { reset() {} }, Teatro: { enter() {} }, Club: { enter() {} }, Rap: { enter() {} },
     btn: { textContent: '' },
   };
   const sb = {
-    Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Teatro: env.Teatro, Club: env.Club, Director: env.Director, Friends: env.Friends, castOf: () => ['bruna'], pick: a => a[0], Math,
+    Ears: env.Ears, Stage: env.Stage, Hourglass: env.Hourglass, Teatro: env.Teatro, Club: env.Club, Rap: env.Rap, Director: env.Director, Friends: env.Friends, castOf: () => ['bruna'], pick: a => a[0], Math,
     performance: { now: () => env.now * 1000 },
     $: () => env.btn,
     sober: () => env.Ears.S.genre === 'chill',
@@ -228,4 +228,14 @@ test('l\'elettronica porta al club anche senza un tempo sicuro, ci resta sui dro
   run(8, pause); assert.strictEqual(A.view, 'club');
   run(3, () => { music(); S.isMusic = true; S.genre = 'funk'; }); assert.notStrictEqual(A.view, 'club', 'con un altro genere si esce');
   run(8, techno); run(25, pause); assert.strictEqual(A.view, 'clock');
+});
+
+test('il rap porta alla sua scena solo se lo dice YAMNet, ci resta sui drop e tra un brano e l\'altro', () => {
+  const { A, S, run, music, quiet, emit } = setup();
+  const rap = scene => () => { music(); S.isMusic = true; S.music = 0.9; S.genre = 'hiphop'; S.scene = scene; };
+  run(8, rap(null)); assert.notStrictEqual(A.view, 'rap', 'il genere da solo non basta');
+  run(2, rap('rap')); assert.strictEqual(A.view, 'rap');
+  emit('drop', {}); run(120, rap('rap')); assert.strictEqual(A.view, 'rap');
+  run(8, () => { quiet(); S.isMusic = false; S.genre = null; S.scene = null; }); assert.strictEqual(A.view, 'rap');
+  run(3, () => { rap(null)(); S.genre = 'funk'; }); assert.notStrictEqual(A.view, 'rap', 'con un altro genere si esce');
 });
