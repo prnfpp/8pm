@@ -123,6 +123,16 @@ Quando entrare (`soglia_scena.py`, verifica incrociata, ascolto mic): probabilit
 - Si esce sotto 0,15 per 6 s: per sbaglio nel 2% dei casi. Dopo un cambio di genere esce in 12 s (mediana), nell'8% dei casi non esce entro la fine del brano da 30 s. Con 0,1 non esce nel 17%, con 0,2 esce per sbaglio nel 6%.
 - Pagina intera in Chromium, 4 brani GTZAN (già usati per allenare: prova solo il collegamento): 2 rap in scena a 11 s, classica in teatro, rock sul palco.
 
+### 10. Canzoni e ritornelli nel rap
+
+`canzoni.js` su 12 brani hip hop FMA interi (40 minuti, file originali senza microfono): serve a dare un videoclip a ogni canzone.
+
+- **Cambio di canzone**, ultimo minuto di un brano attaccato al primo del successivo: una pausa di almeno 0,6 s si trova in 10 casi su 12; negli altri 2 arriva un cambio di tempo, dopo 9 e 33 s.
+- **Falsi dentro un brano:** 4 in 40 minuti (3 stop della base, 1 cambio di tempo), con almeno 30 s dall'ultimo cambio per la pausa e 45 per il tempo. Il danno è un videoclip in più.
+- **Ritornello:** `return` non scatta mai in 3 brani su 12, in altri 6 solo una o due volte, il primo tra 67 e 178 s. Se quelli che trova siano davvero ritornelli non è stato controllato. Per questo il ritornello del video va a cadenza di 16 battute e `return` lo anticipa soltanto.
+
+In un mix senza stacchi, o con molto riverbero e voci in sala, le pause si sentono meno: resta il cambio dopo 3 minuti e mezzo.
+
 Non provato: stanza vera e Raspberry Pi 5.
 
 ## Rifare le prove

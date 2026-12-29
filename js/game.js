@@ -372,13 +372,13 @@ Ears.on('beat', d => { Clock.lastReal = performance.now() / 1000; beatAny(d.inBa
 // la regia sta per portare Otto sul palco (la regia vecchia non lo dice)
 const sale = () => Auto.goingToStage && Auto.goingToStage();
 Ears.on('riff', d => scena() || sale() || Director.requestDance('riff', d.bars));
-Ears.on('return', d => scena() || sale() || Director.requestDance('return', d.bars));
+Ears.on('return', d => inRap() ? Rap.onReturn() : scena() || sale() || Director.requestDance('return', d.bars));
 Ears.on('drop', d => { if (inTeatro()) return; Stage.count = 0; Stage.armed = false; Stage.tension = 0; Stage.buildBeat = -1; if (scena()) return scena().drop(); if (Stage.on) return sober() ? Stage.surge() : Stage.drop(d.fast ? 'veloce' : 'analisi'); if (Auto.takesDrop && Auto.takesDrop()) return; Game.drop(); Director.requestDance(sober() ? 'return' : 'drop', d.bars); });
 Ears.on('surge', d => inTeatro() || scena() ? null : Stage.on ? Stage.surge() : sale() || Director.requestDance('surge', d.bars));
 Ears.on('buildup', () => { if (!sober()) Game.buildup(); });
 Ears.on('silence', () => { Stage.count = 0; Stage.armed = false; Director.onSilence(); });
 Ears.on('lock', d => { setStatus(`Ritmo agganciato: ${d.bpm} BPM.`); Director.onLock(false); });
-Ears.on('tempo', d => { setStatus(`Cambio di tempo: ${d.bpm} BPM.`); Director.onLock(true); });
+Ears.on('tempo', d => { if (inRap()) Rap.onTempo(); setStatus(`Cambio di tempo: ${d.bpm} BPM.`); Director.onLock(true); });
 Ears.on('onset', d => Game.onOnset(d));
 
 // ---------------------------------------------------------------- interfaccia
