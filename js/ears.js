@@ -91,6 +91,19 @@ const Ears = (() => {
     rates.voc = 0; rates.hat = 0; rates.all = 0;
   }
 
+  // microfono senza filtri per la voce; se il browser rifiuta queste richieste (non il permesso), va bene il microfono com'è
+  async function openMic(id) {
+    if (!navigator.mediaDevices) throw new Error('questo browser non dà accesso al microfono: serve https e un browser aggiornato');
+    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    if (id) audio.deviceId = { ideal: id };
+    try { return await navigator.mediaDevices.getUserMedia({ audio }); }
+    catch (e) {
+      if (e.name === 'NotAllowedError' || e.name === 'NotFoundError') throw e;
+      console.warn('microfono senza filtri rifiutato, si prova quello normale:', e);
+      return navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+  }
+
   async function start(mode, demoName) {
     stop();
     const c = ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -122,7 +135,7 @@ const Ears = (() => {
       for (let i = 0; i < fd.length; i++) { const f = i * binHz; eqMap[i] = (f < 40 || f > 12000) ? -1 : clamp(Math.floor(Math.log(f / 40) / Math.log(300) * 16), 0, 15); }
       flLo = Math.ceil(1000 / binHz); flHi = Math.floor(6000 / binHz);
       if (mode === 'mic') {
-        const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: demoName ? { ideal: demoName } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        const st = await openMic(demoName);
         if (ctx !== c) st.getTracks().forEach(t => t.stop());
         live(); stream = st;
         const tr = st.getAudioTracks()[0]; S.device = tr.label || '';
@@ -150,7 +163,7 @@ const Ears = (() => {
       } else demo = Demo.start(ctx, input, demoName);
       if (ctx.state === 'suspended') { await ctx.resume(); live(); }
       S.running = true; S.mode = mode; resetSong(); LOG.length = 0;
-      emit('start', { mode, demo: demoName || null });
+      emit('start', { mode, demo: mode === 'demo' ? demoName : null });   // col microfono demoName è l'id del dispositivo
     } catch (e) { if (ctx === c) stop(); throw e; }
   }
 
