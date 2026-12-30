@@ -449,6 +449,14 @@ addEventListener('pointerdown', () => Ears.wake());
 // telefoni e tablet non sanno catturare l'audio interno: niente pulsante
 if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { $('btnPc').hidden = true; $('pcHint').textContent = 'Il telefono sente solo la musica della stanza: falla suonare da una cassa o da un altro dispositivo, non dal telefono stesso.'; }
 
+// i permessi c'entrano solo con NotAllowedError; per il resto si dice cosa è successo e in che riga, così dal telefono basta una foto
+function micError(e) {
+  if (e.name === 'NotAllowedError') return 'Il microfono è bloccato: consentilo nelle impostazioni del browser e riprova.';
+  if (e.name === 'NotFoundError') return 'Non trovo nessun microfono.';
+  const at = /([\w-]+\.js)[^:\s]*:(\d+)/.exec(e.stack || '');
+  return `Non riesco ad avviare il microfono: ${e.name || 'errore'}, ${e.message || e}${at ? ` [${at[1]}:${at[2]}]` : ''}.`;
+}
+
 async function begin(mode, demo) {
   $('err').textContent = '';
   try {
@@ -460,7 +468,7 @@ async function begin(mode, demo) {
   } catch (e) {
     if (e.superseded) return;
     if (mode === 'screen') { $('err').textContent = e.noAudio ? 'Non è arrivato audio: nella finestra di Chrome scegli una scheda (o "Schermo intero") e attiva "Condividi audio".' : e.name === 'NotAllowedError' ? 'Condivisione annullata.' : `Non riesco a catturare l'audio del computer (${e.message || e.name || e}).`; setStatus($('err').textContent); return; }
-    $('err').textContent = mode === 'mic' ? `Non riesco ad accedere al microfono (${e.name || e}). Controlla i permessi del browser e riprova.` : `Errore audio: ${e.message || e}`;
+    $('err').textContent = mode === 'mic' ? micError(e) : `Errore audio: ${e.message || e}`;
     setStatus($('err').textContent);   // sul telefono il riquadro è piccolo: l'errore si legge anche sotto
   }
 }
