@@ -11,6 +11,7 @@ Il modello provato è **YAMNet** (Google, 521 classi di suoni, 4 MB), che gira n
 | Ballroom (ISMIR 2004) | 698 | valzer, tango, samba, rumba, cha cha, swing |
 | FMA | 876 | **verifica indipendente**: altri artisti, altra codifica; anche techno, house, drum and bass |
 | FMA funk | 128 (53 artisti) | funk vero, per allenare: senza elettronica né hip hop, artisti assenti dalla raccolta FMA qui sopra |
+| FMA funk elettronico | 90 (69 artisti) | funk con etichetta elettronica, per allenare |
 | FLEURS italiano | 480 prove da 30 s | parlato e brusio di 4 e 8 voci |
 | ESC-50 | 2000 | rumori d'ambiente |
 
@@ -153,7 +154,26 @@ Genere scelto alla fine dell'estratto da 30 s, con `mente.js` e una copia della 
 - **Scartato:** una classe a parte per il funk vero, che così pesa il doppio. Ne trova il 69%, ma prende per funk il 44% del rock GTZAN e il 38% del jazz FMA.
 - Il funk con etichetta elettronica quasi non cambia (22% -> 24%, 90 brani): lì "elettronica" può anche essere giusto. Le etichette FMA sono rumorose e i classici del genere sono pochi.
 
-Non provato: stanza vera e Raspberry Pi 5.
+### 12. Funk elettronico
+
+I numeri della sezione 11 sono dei pesi di prima. Una prova in casa con "Donna Più" di Bruno Belissimo (italo/nu-disco, video di 16 s) faceva partire il club. Due correzioni:
+
+- **pesi:** 90 brani di funk elettronico in più nell'allenamento, contati come funk;
+- **`Ears.hear`:** da elettronica a funk basta un vantaggio di 0,1 invece di 0,25, sempre per 8 s. Da sola vale 1-2 punti.
+
+| Giusti, mic | Prima | Dopo |
+|---|---|---|
+| **Funk elettronico** (90, verifica incrociata) | 24% | **40%** |
+| Funk puro (128, verifica incrociata) | 54% | 53% |
+| House (171, mai usati per allenare, pesi della pagina) | 125 | 113 |
+| Techno (180, come sopra) | 136 | 131 |
+| Hip hop (60, come sopra) | 28 | 30 |
+
+- **Costo:** la house perde 12 brani su 171, tutti verso il funk (presi per funk da 19 a 31). Con il brusio a +6 dB la house passa da 84 a 74 e la techno da 87 a 81.
+- **"Donna Più" non è risolta nel video:** alla fine il funk è avanti (0,40 contro 0,29), ma 16 s non bastano per vedere se il genere cambia.
+- In FMA italo e nu-disco quasi non ci sono: si è allenato su funk elettronico generico. Servono registrazioni vere, più lunghe.
+
+Non provato: Raspberry Pi 5; in una stanza vera c'è solo il video qui sopra.
 
 ## Rifare le prove
 
