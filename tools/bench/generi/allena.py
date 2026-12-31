@@ -5,7 +5,7 @@ import sys, json
 import numpy as np
 from analizza import C, lg, tab, make_pipeline, LogisticRegression, StandardScaler
 # generi fini -> uno dei 6 modi di ballare di Otto
-FINI = dict(techno='elettronica', house='elettronica', dnb='elettronica', hiphop='hiphop', rock='rock', metal='rock', disco='funk', funk='funk', pop='pop', country='country', reggae='reggae',
+FINI = dict(techno='elettronica', house='elettronica', dnb='elettronica', hiphop='hiphop', rock='rock', metal='rock', disco='funk', funk='funk', funk_el='funk', pop='pop', country='country', reggae='reggae',
             latino='latino', Tango='latino', Samba='latino', ChaChaCha='latino', Jive='swing', Quickstep='swing', swing='swing', jazz='jazz', blues='jazz',
             classical='classica', Waltz='classica', VienneseWaltz='classica', valzer='classica', ambient='ambient', folk='folk')
 FINI.update({'Rumba-American': 'latino', 'Rumba-International': 'latino', 'Rumba-Misc': 'latino'})

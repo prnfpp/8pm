@@ -1,5 +1,5 @@
 """Scarica circa 880 estratti FMA (al massimo 50 per genere, un brano per artista) senza prendere l'archivio intero da 93 GB.
-In più 128 brani di funk vero (niente elettronica né hip hop, fino a 3 per artista, artisti non presenti sopra) in fma_funk/<artista>-<brano>.mp3.
+In più, fino a 3 per artista e con artisti non presenti sopra: 128 brani di funk vero (niente elettronica né hip hop) in fma_funk/<artista>-<brano>.mp3 e 90 con etichetta elettronica in fma_funk_el/.
 Uso: python scarica_fma.py <cartella dati>   (serve: pip install remotezip pandas)"""
 import sys
 import re,ast,os,time
@@ -19,8 +19,10 @@ Q={'classical':T('Classical')&~has(187,322),'jazz':T('Jazz')&~has(74,97),'swing'
 jobs=[];used=set()
 for k,q in Q.items():
     d=t[q&L].sample(frac=1,random_state=7); a=art[d.index]; d=d[~a.duplicated()]; ids=[i for i in d.index if i not in used][:50]; used|=set(ids); jobs+=[(k,i) for i in ids]; os.makedirs(f'{D}/fma/audio/{k}',exist_ok=True); print(k,len(ids),end='; ')
-nuovi=~art.isin(set(art[list(used)])); f=t[has(19)&~has(15)&~has(21)&nuovi&L].sample(frac=1,random_state=11); a=art[f.index]; f=f[a.groupby(a).cumcount()<3]; os.makedirs(f'{D}/fma_funk',exist_ok=True); print('funk',len(f))
-jobs=[(f'{D}/fma/audio/{k}/{i:06d}.mp3',i) for k,i in jobs]+[(f'{D}/fma_funk/{int(art[i]):06d}-{i:06d}.mp3',i) for i in f.index]
+nuovi=~art.isin(set(art[list(used)]))&L; jobs=[(f'{D}/fma/audio/{k}/{i:06d}.mp3',i) for k,i in jobs]
+for k,q in {'funk':has(19)&~has(15,21),'funk_el':has(19)&has(15)&~has(21)}.items():
+    f=t[q&nuovi].sample(frac=1,random_state=11); a=art[f.index]; f=f[a.groupby(a).cumcount()<3]; os.makedirs(f'{D}/fma_{k}',exist_ok=True); print(k,len(f),end='; ')
+    jobs+=[(f'{D}/fma_{k}/{int(art[i]):06d}-{i:06d}.mp3',i) for i in f.index]
 def w(js):
     with RemoteZip('https://os.unil.cloud.switch.ch/fma/fma_large.zip') as z:
         for o,i in js:

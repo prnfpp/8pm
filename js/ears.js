@@ -641,7 +641,9 @@ const Ears = (() => {
     let best = null; for (const k in s) if (best == null || s[k] > s[best]) best = k;
     if (best !== genreLead) { genreLead = best; genreLeadSince = tn; }
     if (S.genre == null) { if (s[best] > 0.3 && tn - genreLeadSince >= 2) setGenre(best); return; }
-    if (best !== S.genre && s[best] - s[S.genre] > 0.25 && tn - genreLeadSince >= 8) setGenre(best);
+    // italo e nu-disco partono spesso come elettronica: per uscire dal club verso il funk basta un vantaggio più piccolo
+    const gap = S.genre === 'elettronica' && best === 'funk' ? 0.1 : 0.25;
+    if (best !== S.genre && s[best] - s[S.genre] > gap && tn - genreLeadSince >= 8) setGenre(best);
   }
   function setGenre(g) { S.genre = g; emit('genre', { genre: g }); }
 

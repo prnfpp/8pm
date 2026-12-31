@@ -35,6 +35,20 @@ test('Ears.hear: genere senza ritmo, cambio lento, e se YAMNet si ferma non rest
   assert.strictEqual(E.S.music, null); assert.strictEqual(E.S.isMusic, false);
 });
 
+test('Ears.hear: dal club al funk basta un vantaggio piccolo, al contrario no', async () => {
+  const prova = async (da, a) => {
+    const visti = []; let n = 0;
+    await run(tono(40), { hook: e => { const t0 = e.tick; let last = 0;
+      e.on('genre', d => visti.push(d.genre));
+      e.tick = () => { t0(); n++; const s = Math.floor(n / 60); if (s === last) return; last = s;
+        e.hear({ music: 0.9, isMusic: s > 7, n: Math.min(10, s), genres: s < 15 ? { [da]: 0.8, [a]: 0.2 } : { [da]: 0.35, [a]: 0.5 } }); }; } });
+    return visti;
+  };
+  assert.deepStrictEqual(await prova('elettronica', 'funk'), ['elettronica', 'funk']);
+  assert.deepStrictEqual(await prova('funk', 'elettronica'), ['funk']);
+  assert.deepStrictEqual(await prova('elettronica', 'hiphop'), ['elettronica']);
+});
+
 test('la scena entra solo con la classica che dura, ed esce piano', () => {
   // un modello finto a due generi: la classe 0 di YAMNet vale "classica"
   const w = k => Array.from({ length: 521 }, (_, i) => i === 0 ? k : 0), M = creaMente({ classi: ['classica', 'techno'], ballo: ['chill', 'elettronica'], b: [0, 0], w: [w(1), w(-1)] });

@@ -4,7 +4,7 @@ Uso: python estrai.py <cartella dati> <yamnet.tflite> <condizione> <uscita.npz> 
   dati/ball/BallroomData/<ballo>/*.wav  Ballroom (ISMIR 2004)
   dati/fleurs/dev/*.wav              frasi italiane, per parlato e brusio
   dati/fma/audio/<genere>/*.mp3      FMA, verifica indipendente (gruppo 'fma', vedi scarica_fma.py)
-  dati/fma_funk/<artista>-<brano>.mp3  funk vero da FMA, per l'allenamento (gruppo 'funk')
+  dati/fma_funk/<artista>-<brano>.mp3, dati/fma_funk_el/...  funk vero e funk elettronico da FMA, per l'allenamento (gruppo 'funk')
   dati/esc/ESC-50-master/audio/*.wav rumori d'ambiente
 Condizioni: pulito | piano (-40 dB) | pianissimo (-60 dB) | mic (stanza + cassa piccola + fruscio)
             | brusio6 | brusio0 | brusio-6 (stanza, con 8 voci: musica sopra le voci di tot dB)"""
@@ -47,7 +47,7 @@ def lavori():
     if 'gtzan' in solo: L += [('gtzan', os.path.basename(os.path.dirname(f)), f) for f in sorted(glob.glob(f'{dati}/gtzan/genres/*/*.wav')) if not os.path.basename(f).startswith('.')]
     if 'ball' in solo: L += [('ball', os.path.basename(os.path.dirname(f)), f) for f in sorted(glob.glob(f'{dati}/ball/BallroomData/*/*.wav'))]
     if 'fma' in solo: L += [('fma', os.path.basename(os.path.dirname(f)), f) for f in sorted(glob.glob(f'{dati}/fma/audio/*/*.mp3'))]
-    if 'funk' in solo: L += [('funk', 'funk', f) for f in sorted(glob.glob(f'{dati}/fma_funk/*.mp3'))]
+    if 'funk' in solo: L += [('funk', c, f) for c in ('funk', 'funk_el') for f in sorted(glob.glob(f'{dati}/fma_{c}/*.mp3'))]
     if 'voce' in solo:
         # 120 prove per tipo; le pari usano la prima metà delle frasi, le dispari la seconda
         for tipo in ('continuo', 'pause', 'brusio4', 'brusio8'): L += [('voce', tipo, i) for i in range(120)]
