@@ -10,7 +10,7 @@ NOMI = [r['display_name'] for r in csv.DictReader(open(MAP))]; IX = {n: i for i,
 FAM = ['classica', 'jazz', 'valzer', 'latino', 'reggae', 'palco', 'altro']
 F_DI = dict(classical='classica', jazz='jazz', blues='jazz', reggae='reggae', Waltz='valzer', VienneseWaltz='valzer', Tango='latino', Samba='latino', ChaChaCha='latino', Jive='jazz', Quickstep='jazz',
             hiphop='palco', disco='palco', pop='palco', rock='palco', metal='palco', country='palco', continuo='altro', pause='altro', brusio4='altro', brusio8='altro', rumore='altro')
-F_DI.update(dict(swing='jazz', latino='latino', valzer='valzer', techno='palco', house='palco', dnb='palco', folk='palco', ambient='palco', parlato='altro'))
+F_DI.update(dict(swing='jazz', latino='latino', valzer='valzer', techno='palco', house='palco', dnb='palco', funk='palco', folk='palco', ambient='palco', parlato='altro'))
 F_DI.update({'Rumba-American': 'latino', 'Rumba-International': 'latino', 'Rumba-Misc': 'latino'})
 class C:
     def __init__(s, nome):
@@ -23,6 +23,7 @@ def gruppo(d, n, k):
     if d == 'ball': return sum(map(ord, re.sub(r'[-_]?\d+\.wav$', '', n))) % 5
     if d == 'voce': return int(n.split('.')[1]) % 2
     if d == 'fma': return k % 5
+    if d == 'funk': return int(n.split('-')[0]) % 5      # per artista: ce ne sono fino a 3 brani
     return int(n.split('-')[0]) - 1       # ESC-50: fold ufficiale
 lg = lambda S: np.log(np.clip(S, 1e-4, 1) / (1 - np.clip(S, 1e-4, .9999)))
 def media(c): return np.array([lg(s).mean(0) for s in c.S])

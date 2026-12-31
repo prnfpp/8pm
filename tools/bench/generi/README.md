@@ -10,6 +10,7 @@ Il modello provato è **YAMNet** (Google, 521 classi di suoni, 4 MB), che gira n
 | GTZAN | 999 (uno illeggibile) | 10 generi |
 | Ballroom (ISMIR 2004) | 698 | valzer, tango, samba, rumba, cha cha, swing |
 | FMA | 876 | **verifica indipendente**: altri artisti, altra codifica; anche techno, house, drum and bass |
+| FMA funk | 128 (53 artisti) | funk vero, per allenare: senza elettronica né hip hop, artisti assenti dalla raccolta FMA qui sopra |
 | FLEURS italiano | 480 prove da 30 s | parlato e brusio di 4 e 8 voci |
 | ESC-50 | 2000 | rumori d'ambiente |
 
@@ -133,12 +134,31 @@ Quando entrare (`soglia_scena.py`, verifica incrociata, ascolto mic): probabilit
 
 In un mix senza stacchi, o con molto riverbero e voci in sala, le pause si sentono meno: resta il cambio dopo 3 minuti e mezzo.
 
+### 11. Il funk
+
+Fino a qui la classe "funk" era fatta di sola disco: il funk vero diventava spesso "chill" o rock. Ora all'allenamento si aggiungono 128 brani di funk FMA. I numeri delle sezioni 7, 8 e 9 sono dei pesi di prima.
+
+Genere scelto alla fine dell'estratto da 30 s, con `mente.js` e una copia della logica di `Ears.hear`. Il funk puro è in verifica incrociata ad artisti separati; gli altri sono 60 brani per genere di artisti mai usati per allenare, giudicati dai pesi della pagina.
+
+| Giusti | Mic: prima | Mic: dopo | Brusio a +6 dB: prima | Brusio a +6 dB: dopo |
+|---|---|---|---|---|
+| **Funk puro** (128) | 38% | **54%** | 47% | 62% |
+| Techno | 47 su 60 | 48 su 60 | 38 su 60 | 35 su 60 |
+| House | 44 su 60 | 44 su 60 | 27 su 60 | 27 su 60 |
+| Hip hop | 30 su 60 | 28 su 60 | 31 su 60 | 29 su 60 |
+
+- Funk puro, mic: guadagno di 16 punti (IC 95% per artista: da 10 a 24). Preso per rap 3% -> 2%, per elettronica 9% -> 6%, per chill 28% -> 17%.
+- **Costo**, in verifica incrociata (mic): la disco GTZAN scende dall'85% al 75%, soprattutto verso pop; il jazz preso per funk sale dal 2% all'11% su GTZAN e dal 6% al 22% su FMA; il rock GTZAN dal 13% al 21%.
+- Con il brusio la techno in verifica incrociata perde 7 punti (IC 95% da -13 a -2), ma 5 si perdono anche riallenando senza funk.
+- **Scartato:** una classe a parte per il funk vero, che così pesa il doppio. Ne trova il 69%, ma prende per funk il 44% del rock GTZAN e il 38% del jazz FMA.
+- Il funk con etichetta elettronica quasi non cambia (22% -> 24%, 90 brani): lì "elettronica" può anche essere giusto. Le etichette FMA sono rumorose e i classici del genere sono pochi.
+
 Non provato: stanza vera e Raspberry Pi 5.
 
 ## Rifare le prove
 
 Python con `ai-edge-litert numpy scipy scikit-learn soundfile remotezip pandas`; la forma della cartella dati è in testa a `estrai.py`.
 
-1. `scarica_fma.py <dati>`, poi `estrai.py` per ogni condizione (`pulito.npz`, `mic.npz`...; con gruppo `fma`: `fma_pulito.npz`, `fma_mic.npz`, `fma_brusio6.npz`).
+1. `scarica_fma.py <dati>`, poi `estrai.py` per ogni condizione (`pulito.npz`, `mic.npz`...; con gruppo `fma`: `fma_pulito.npz`, `fma_mic.npz`, `fma_brusio6.npz`; con gruppo `funk`: `funk_pulito.npz`, `funk_mic.npz`, `funk_brusio6.npz`).
 2. `oggi.js` su GTZAN e Ballroom (`oggi.json`, uno ogni 2) e su FMA convertito in WAV 16 bit (`oggi_fma.json`, tutti).
 3. `analizza.py`, `esterna.py`, `regia.py`, `risveglio.py`, `unione.py`, `seigeneri.py` con `<cartella npz> <yamnet_class_map.csv>`; `trequarti.py` e `livello.py` leggono direttamente l'audio.
