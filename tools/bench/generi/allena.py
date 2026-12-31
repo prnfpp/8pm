@@ -5,7 +5,7 @@ import sys, json
 import numpy as np
 from analizza import C, lg, tab, make_pipeline, LogisticRegression, StandardScaler
 # generi fini -> uno dei 6 modi di ballare di Otto
-FINI = dict(techno='elettronica', house='elettronica', dnb='elettronica', hiphop='hiphop', rock='rock', metal='rock', disco='funk', pop='pop', country='country', reggae='reggae',
+FINI = dict(techno='elettronica', house='elettronica', dnb='elettronica', hiphop='hiphop', rock='rock', metal='rock', disco='funk', funk='funk', pop='pop', country='country', reggae='reggae',
             latino='latino', Tango='latino', Samba='latino', ChaChaCha='latino', Jive='swing', Quickstep='swing', swing='swing', jazz='jazz', blues='jazz',
             classical='classica', Waltz='classica', VienneseWaltz='classica', valzer='classica', ambient='ambient', folk='folk')
 FINI.update({'Rumba-American': 'latino', 'Rumba-International': 'latino', 'Rumba-Misc': 'latino'})
@@ -18,7 +18,7 @@ def impara(X, y):
     return make_pipeline(s, LogisticRegression(C=.0005, max_iter=400).fit(s.transform(X), y, sample_weight=w / w.mean()))
 def carica(n):
     X, y, g, d, c, b = [], [], [], [], [], []
-    for r in ('', 'fma_'):
+    for r in ('', 'fma_', 'funk_'):
         z = C(r + n)
         for j, s in enumerate(z.S):
             if z.cl[j] not in FINI: continue
@@ -36,7 +36,7 @@ if __name__ == '__main__':
     for n in CON:
         pr = np.array(G6)[P[n].argmax(1)]; print(n, 'pezzi da 10 s:', ', '.join(f"{q} tutti {100 * np.mean((pr == y6)[d == q]):.0f}%" + (f", 7 generi da palco {100 * np.mean((pr == y6)[(d == q) & pal]):.0f}%" if q != 'ball' else '') for q in ('gtzan', 'ball', 'fma')))
     pr = np.array(G6)[P['mic'].argmax(1)]
-    for q in ('gtzan', 'fma'): print(q, '(mic)'); tab(c[d == q], pr[d == q], sorted(set(c[d == q])), G6)
+    for q in ('gtzan', 'fma', 'funk'): print(q, '(mic)'); tab(c[d == q], pr[d == q], sorted(set(c[d == q])), G6)
     if len(sys.argv) > 3:
         m = impara(np.concatenate([A[n][0] for n in CON]), np.tile(y, 3)); sc, lr = m[0], m[-1]
         W = lr.coef_ / sc.scale_; B = lr.intercept_ - (lr.coef_ * sc.mean_ / sc.scale_).sum(1)
