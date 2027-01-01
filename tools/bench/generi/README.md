@@ -1,7 +1,7 @@
 # Banco delle scene: Otto può riconoscere il tipo di musica?
 
 Prove fatte prima di scrivere le "scene" (direttore d'orchestra, club, valzer...). "Oggi" è Otto col solo ritmo, com'era prima di `js/mente.js`.
-Il modello provato è **YAMNet** (Google, 521 classi di suoni, 4 MB), che gira nel browser con `@mediapipe/tasks-audio`.
+Il modello provato è **YAMNet** (Google, 521 classi di suoni, 4 MB), che gira nel browser con `@mediapipe/tasks-audio`. L'originale è `yamnet.tflite` in questa cartella; la pagina usa la versione di `modello.py` (sezione 13).
 
 ## Dati
 
@@ -12,6 +12,7 @@ Il modello provato è **YAMNet** (Google, 521 classi di suoni, 4 MB), che gira n
 | FMA | 876 | **verifica indipendente**: altri artisti, altra codifica; anche techno, house, drum and bass |
 | FMA funk | 128 (53 artisti) | funk vero, per allenare: senza elettronica né hip hop, artisti assenti dalla raccolta FMA qui sopra |
 | FMA funk elettronico | 90 (69 artisti) | funk con etichetta elettronica, per allenare |
+| FMA, altri brani | 2921 (18 generi, fino a 2 per artista) | allenamento e verifica incrociata per artista (sezione 13) |
 | FLEURS italiano | 480 prove da 30 s | parlato e brusio di 4 e 8 voci |
 | ESC-50 | 2000 | rumori d'ambiente |
 
@@ -173,12 +174,41 @@ I numeri della sezione 11 sono dei pesi di prima. Una prova in casa con "Donna P
 - **"Donna Più" non è risolta nel video:** alla fine il funk è avanti (0,40 contro 0,29), ma 16 s non bastano per vedere se il genere cambia.
 - In FMA italo e nu-disco quasi non ci sono: si è allenato su funk elettronico generico. Servono registrazioni vere, più lunghe.
 
-Non provato: Raspberry Pi 5; in una stanza vera c'è solo il video qui sopra.
+### 13. I 1.024 valori al posto dei 521 punteggi
+
+I numeri delle sezioni 7-12 sono dei pesi di prima. Nei brani funk (mic) il 95% dei 521 punteggi di YAMNet vale zero, perché l'uscita è arrotondata a 1/256. Ora la pagina legge i 1.024 valori che li precedono; `modello.py` toglie l'ultimo strato e `generi-pesi.js` rifà il solo punteggio "Music" (differenza massima 0,012). In più, 2921 brani FMA nell'allenamento.
+
+Verifica incrociata su 3709 brani FMA, artisti separati, genere alla fine dell'estratto di 30 s:
+
+| Giusti | Mic: prima | Mic: dopo | Brusio a +6 dB: prima | Brusio a +6 dB: dopo |
+|---|---|---|---|---|
+| Techno | 78% | 79% | 56% | **64%** |
+| House | 65% | 67% | 38% | **49%** |
+| Drum and bass | 75% | 82% | 47% | **61%** |
+| Hip hop | 49% | **61%** | 43% | **57%** |
+| Funk | 51% | 50% | 56% | 61% |
+| Funk elettronico | 42% | 43% | 46% | 39% |
+| Disco | 38% | 38% | 48% | 41% |
+| Rock | 65% | 62% | 59% | 57% |
+| Jazz | 75% | 70% | 50% | 48% |
+| Blues | 58% | 41% | 35% | 24% |
+| Folk | 75% | 68% | 55% | 54% |
+| **Media su 18 generi** | 55,9% | 57,6% | 48,2% | 50,4% |
+
+- Il guadagno col brusio viene soprattutto dai 1.024 valori; quello in mic dai brani in più. I soli brani in più, coi 521 punteggi, peggioravano pop (72% -> 58%) e rock (37% -> 26%) di GTZAN. Ora: pop 73%, disco dal 72% all'82%, rock dal 37% al 28%.
+- **Costo:** blues, folk e jazz vanno più spesso in pop e funk; col brusio perdono disco e funk elettronico.
+- **Pesi enormi evitati:** molti dei 1.024 valori sono quasi sempre a zero e prendevano pesi fino a 1580. `FERMO` in `allena.py` li limita (massimo circa 3) senza perdere precisione.
+- Le soglie di teatro e rap restano: rifatte con `soglia_scena.py` e `soglia_rap.py`, a 0,4 trovano il 97% / 78% della classica (GTZAN / FMA) e l'85% / 68% del rap, con 18 falsi su 899 e 19 su 777.
+- Pagina intera in Chromium con microfono finto, 14 registrazioni: nessun errore, parlato 0 su 2 svegliano, stessi tempi di analisi di prima. Gli 11 brani di genere erano già nell'allenamento: provano il collegamento, non la precisione.
+- "Donna Più" (sezione 12), mai usata per allenare: il video di 16 s, ripetuto, ora dà funk e palco; prima dava elettronica e club. È un solo brano.
+
+Non provato: il tablet e un microfono vero con questa versione; Raspberry Pi 5; in una stanza vera c'è solo il video qui sopra.
 
 ## Rifare le prove
 
-Python con `ai-edge-litert numpy scipy scikit-learn soundfile remotezip pandas`; la forma della cartella dati è in testa a `estrai.py`.
+Python con `ai-edge-litert flatbuffers numpy scipy scikit-learn soundfile remotezip pandas`; la forma della cartella dati è in testa a `estrai.py`.
 
-1. `scarica_fma.py <dati>`, poi `estrai.py` per ogni condizione (`pulito.npz`, `mic.npz`...; con gruppo `fma`: `fma_pulito.npz`, `fma_mic.npz`, `fma_brusio6.npz`; con gruppo `funk`: `funk_pulito.npz`, `funk_mic.npz`, `funk_brusio6.npz`).
+1. `scarica_fma.py <dati>`, poi `estrai.py` per ogni condizione (`pulito.npz`, `mic.npz`...; con gruppo `fma`: `fma_pulito.npz`, `fma_mic.npz`, `fma_brusio6.npz`; con gruppo `funk`: `funk_pulito.npz`, `funk_mic.npz`, `funk_brusio6.npz`; con gruppo `piu`: `piu_pulito.npz` e gli altri due). Per `allena.py` copiare `fma/artisti.json` nella cartella npz.
 2. `oggi.js` su GTZAN e Ballroom (`oggi.json`, uno ogni 2) e su FMA convertito in WAV 16 bit (`oggi_fma.json`, tutti).
 3. `analizza.py`, `esterna.py`, `regia.py`, `risveglio.py`, `unione.py`, `seigeneri.py` con `<cartella npz> <yamnet_class_map.csv>`; `trequarti.py` e `livello.py` leggono direttamente l'audio.
+4. `modello.py yamnet.tflite ../../../yamnet/yamnet-1024.tflite` rifà il modello della pagina e lo confronta con l'originale.

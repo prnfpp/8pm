@@ -1,5 +1,5 @@
 """Analisi dei punteggi di estrai.py: python analizza.py <cartella npz>"""
-import sys, os, re, csv, warnings
+import sys, os, re, csv, json, warnings
 warnings.filterwarnings('ignore')
 import numpy as np
 from sklearn.linear_model import LogisticRegression
@@ -12,18 +12,20 @@ F_DI = dict(classical='classica', jazz='jazz', blues='jazz', reggae='reggae', Wa
             hiphop='palco', disco='palco', pop='palco', rock='palco', metal='palco', country='palco', continuo='altro', pause='altro', brusio4='altro', brusio8='altro', rumore='altro')
 F_DI.update(dict(swing='jazz', latino='latino', valzer='valzer', techno='palco', house='palco', dnb='palco', funk='palco', funk_el='palco', folk='palco', ambient='palco', parlato='altro'))
 F_DI.update({'Rumba-American': 'latino', 'Rumba-International': 'latino', 'Rumba-Misc': 'latino'})
+ART = json.load(open(f'{OUT}/artisti.json')) if os.path.exists(f'{OUT}/artisti.json') else {}      # da scarica_fma.py: mai lo stesso artista FMA in allenamento e in verifica
 class C:
     def __init__(s, nome):
         z = np.load(f'{OUT}/{nome}.npz'); s.dati, s.cl, s.nome, s.n = z['dati'], z['classe'], z['nome'], z['n']; o = np.r_[0, np.cumsum(s.n)]
         X = z['S']; s.S = [X[o[i]:o[i + 1]] for i in range(len(s.n))]
+        if 'E' in z: E = z['E']; s.E = [(E[o[i]:o[i + 1]].astype(np.float32) + 128) * 0.022328350692987442 for i in range(len(s.n))]
         s.fam = np.array([F_DI[c] for c in s.cl]); s.gr = np.array([gruppo(d, n, k) for k, (d, n) in enumerate(zip(s.dati, s.nome))])
 def gruppo(d, n, k):
     # mai lo stesso artista/album in allenamento e in verifica: GTZAN a blocchi di 20 numeri vicini, Ballroom per album, voci per metà delle frasi
     if d == 'gtzan': return int(n.split('.')[1]) // 20
     if d == 'ball': return sum(map(ord, re.sub(r'[-_]?\d+\.wav$', '', n))) % 5
     if d == 'voce': return int(n.split('.')[1]) % 2
-    if d == 'fma': return k % 5
-    if d == 'funk': return int(n.split('-')[0]) % 5      # per artista: ce ne sono fino a 3 brani
+    if d == 'fma': return ART.get(n[:6], k) % 5
+    if d in ('funk', 'piu'): return int(n.split('-')[0]) % 5      # per artista: ce ne sono fino a 3 brani
     return int(n.split('-')[0]) - 1       # ESC-50: fold ufficiale
 lg = lambda S: np.log(np.clip(S, 1e-4, 1) / (1 - np.clip(S, 1e-4, .9999)))
 def media(c): return np.array([lg(s).mean(0) for s in c.S])

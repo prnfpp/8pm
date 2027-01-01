@@ -2,11 +2,11 @@
 // La cornice senza internet: la registra solo js/cornice.js (?cornice). All'installazione mette in cache tutto quello che serve a 8PM.
 // - yamnet/ (~28 MB, non cambia mai): sempre dalla cache. Se si aggiorna YAMNet, cambiare il numero in CACHE.
 // - il resto: prima la rete, così gli aggiornamenti arrivano da soli; se manca o non risponde in 3 s, la cache.
-const CACHE = '8pm-1';
+const CACHE = '8pm-2';
 const FILES = ['./', 'logo.svg', 'balli.json',
   ...['logo', 'util', 'demo', 'neuro', 'ears', 'generi-pesi', 'mente', 'yamnet-worker', 'character', 'dances', 'worlds', 'cielo', 'events', 'vehicles', 'director', 'cast', 'stage', 'hourglass', 'midi', 'game', 'teatro', 'club', 'rap-set', 'rap', 'auto', 'auto-vecchia', 'cornice'].map(f => `js/${f}.js`),
   'js/neuro.bin',
-  ...['audio_bundle.mjs', 'yamnet.tflite', 'wasm/audio_wasm_module_internal.js', 'wasm/audio_wasm_module_internal.wasm'].map(f => 'yamnet/' + f)];
+  ...['audio_bundle.mjs', 'yamnet-1024.tflite', 'wasm/audio_wasm_module_internal.js', 'wasm/audio_wasm_module_internal.wasm'].map(f => 'yamnet/' + f)];
 
 // ?v=, ?cornice e simili non contano: un file, una voce
 const key = url => { const u = new URL(url, self.registration.scope); return u.origin + u.pathname.replace(/index\.html$/, ''); };

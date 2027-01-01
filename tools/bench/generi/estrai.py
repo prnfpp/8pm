@@ -1,10 +1,11 @@
-"""Punteggi YAMNet (521 classi, una finestra ogni 0,975 s) per ogni brano, in una condizione d'ascolto.
+"""Punteggi YAMNet (S: 521 classi; E: i 1.024 valori che li precedono, interi da -128; una finestra ogni 0,975 s) per ogni brano, in una condizione d'ascolto.
 Uso: python estrai.py <cartella dati> <yamnet.tflite> <condizione> <uscita.npz> [gruppo]
   dati/gtzan/genres/<genere>/*.wav   GTZAN
   dati/ball/BallroomData/<ballo>/*.wav  Ballroom (ISMIR 2004)
   dati/fleurs/dev/*.wav              frasi italiane, per parlato e brusio
   dati/fma/audio/<genere>/*.mp3      FMA, verifica indipendente (gruppo 'fma', vedi scarica_fma.py)
   dati/fma_funk/<artista>-<brano>.mp3, dati/fma_funk_el/...  funk vero e funk elettronico da FMA, per l'allenamento (gruppo 'funk')
+  dati/fma_piu/<genere>/<artista>-<brano>.mp3  altri brani FMA, per l'allenamento (gruppo 'piu')
   dati/esc/ESC-50-master/audio/*.wav rumori d'ambiente
 Condizioni: pulito | piano (-40 dB) | pianissimo (-60 dB) | mic (stanza + cassa piccola + fruscio)
             | brusio6 | brusio0 | brusio-6 (stanza, con 8 voci: musica sopra le voci di tot dB)"""
@@ -12,7 +13,7 @@ import sys, os, glob, random
 import numpy as np, soundfile as sf
 from multiprocessing import Pool
 from scipy.signal import resample_poly, butter, sosfilt, fftconvolve
-SR, WIN = 16000, 15600
+SR, WIN = 16000, 15600; EMB = 'tower0/network/layer28/reduce_mean'
 dati, modello, cond, uscita = sys.argv[1:5]
 solo = sys.argv[5].split(',') if len(sys.argv) > 5 else ['gtzan', 'ball', 'voce', 'esc']
 rms = lambda x: float(np.sqrt(np.mean(x ** 2))) or 1.0
@@ -48,6 +49,7 @@ def lavori():
     if 'ball' in solo: L += [('ball', os.path.basename(os.path.dirname(f)), f) for f in sorted(glob.glob(f'{dati}/ball/BallroomData/*/*.wav'))]
     if 'fma' in solo: L += [('fma', os.path.basename(os.path.dirname(f)), f) for f in sorted(glob.glob(f'{dati}/fma/audio/*/*.mp3'))]
     if 'funk' in solo: L += [('funk', c, f) for c in ('funk', 'funk_el') for f in sorted(glob.glob(f'{dati}/fma_{c}/*.mp3'))]
+    if 'piu' in solo: L += [('piu', os.path.basename(os.path.dirname(f)), f) for f in sorted(glob.glob(f'{dati}/fma_piu/*/*.mp3'))]
     if 'voce' in solo:
         # 120 prove per tipo; le pari usano la prima metà delle frasi, le dispari la seconda
         for tipo in ('continuo', 'pause', 'brusio4', 'brusio8'): L += [('voce', tipo, i) for i in range(120)]
@@ -55,9 +57,9 @@ def lavori():
     return L
 
 def init():
-    global I, ii, oo
+    global I, ii, oo, ee
     from ai_edge_litert.interpreter import Interpreter
-    I = Interpreter(modello, num_threads=1); I.allocate_tensors(); ii = I.get_input_details()[0]['index']; oo = I.get_output_details()[0]['index']
+    I = Interpreter(modello, num_threads=1, experimental_preserve_all_tensors=True); I.allocate_tensors(); ee = next(d['index'] for d in I.get_tensor_details() if d['name'] == EMB); ii = I.get_input_details()[0]['index']; oo = I.get_output_details()[0]['index']
 
 def fai(a):
     k, (d, c, f) = a
@@ -69,15 +71,15 @@ def fai(a):
         else: x = leggi(f); nome = os.path.basename(f)
     except Exception as e: return k, str(f), None
     x = x / rms(x)
-    if cond.startswith('brusio') and d in ('gtzan', 'ball', 'fma', 'funk'):
+    if cond.startswith('brusio') and d in ('gtzan', 'ball', 'fma', 'funk', 'piu'):
         b = parlato(len(x), 8, .3, k, FRASI); x = x + b / rms(b) * 10 ** (-float(cond[6:]) / 20)
     if cond == 'mic' or cond.startswith('brusio'): x = stanza(x, k)
     x = x / rms(x) * {'piano': .001, 'pianissimo': .0001}.get(cond, .1)
-    x = np.clip(x, -1, 1); S = []
+    x = np.clip(x, -1, 1); S = []; E = []
     for p in range(0, max(1, len(x) - WIN + 1), WIN):
         w = x[p:p + WIN]; w = np.pad(w, (0, WIN - len(w)))
-        I.set_tensor(ii, w.astype(np.float32).reshape(I.get_input_details()[0]['shape'])); I.invoke(); S.append(I.get_tensor(oo)[0].copy())
-    return k, nome, np.array(S, np.float32)
+        I.set_tensor(ii, w.astype(np.float32).reshape(I.get_input_details()[0]['shape'])); I.invoke(); S.append(I.get_tensor(oo)[0].copy()); E.append(I.get_tensor(ee).reshape(-1).copy())
+    return k, nome, (np.array(S, np.float32), np.array(E, np.int8))
 
 if __name__ == '__main__':
     L = lavori(); R = [None] * len(L); persi = []
@@ -86,5 +88,5 @@ if __name__ == '__main__':
             if S is None: persi.append(nome)
             else: R[k] = (nome, S)
     ok = [i for i in range(len(L)) if R[i]]
-    np.savez(uscita, dati=[L[i][0] for i in ok], classe=[L[i][1] for i in ok], nome=[R[i][0] for i in ok], n=[len(R[i][1]) for i in ok], S=np.concatenate([R[i][1] for i in ok]))
+    np.savez(uscita, dati=[L[i][0] for i in ok], classe=[L[i][1] for i in ok], nome=[R[i][0] for i in ok], n=[len(R[i][1][0]) for i in ok], S=np.concatenate([R[i][1][0] for i in ok]), E=np.concatenate([R[i][1][1] for i in ok]))
     print(cond, len(ok), 'brani, illeggibili:', persi)

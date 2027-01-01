@@ -23,7 +23,7 @@ test('la cache della cornice contiene tutti i file di index.html, e i file esist
   const files = [...w.box.keys()].map(k => k.slice(SCOPE.length));
   for (const f of files) assert.ok(fs.existsSync(path.join(ROOT, f || 'index.html')), f);
   for (const [, f] of read('index.html').matchAll(/<(?:script|img)[^>]* src="([\w./-]+)/g)) if (f.includes('.')) assert.ok(files.includes(f), f + ' manca in sw.js');
-  for (const f of ['js/yamnet-worker.js', 'js/neuro.bin', 'js/auto.js', 'yamnet/yamnet.tflite']) assert.ok(files.includes(f), f);
+  for (const f of ['js/yamnet-worker.js', 'js/neuro.bin', 'js/auto.js', 'yamnet/yamnet-1024.tflite']) assert.ok(files.includes(f), f);
 });
 
 test('8PM non carica niente da altri siti', () => {
@@ -41,7 +41,7 @@ test('senza rete, o con una rete che non risponde, si usa la cache; con la rete 
   const fresh = { ok: true, clone: () => 'nuovo' }, w = worker(async () => fresh); await w.install();
   assert.strictEqual(await w.ask(SCOPE + 'js/game.js?v=99'), fresh);
   assert.strictEqual(w.box.get(SCOPE + 'js/game.js'), 'nuovo');
-  assert.strictEqual(await w.ask(SCOPE + 'yamnet/yamnet.tflite'), 'cache');
+  assert.strictEqual(await w.ask(SCOPE + 'yamnet/yamnet-1024.tflite'), 'cache');
   assert.strictEqual(w.ask('https://altrove.it/x.js'), undefined);
 });
 

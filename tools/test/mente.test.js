@@ -7,12 +7,16 @@ const { creaMente, creaMetro } = require('../../js/mente.js');
 const pesi = require('../../js/generi-pesi.js');
 const { run } = require('../bench/sim.js');
 
-const punti = m => { const s = new Float32Array(521); s[132] = m; return s; };
+// valori di YAMNet finti che danno il punteggio "Music" voluto: coi pesi veri, e con un modello finto che lo legge dal posto 132
+const logit = p => Math.log(p / (1 - p));
+const punti = m => { const { b, w } = pesi.music, k = (logit(m) - b) / w.reduce((a, v) => a + v * v, 0); return Float32Array.from(w, v => v * k); };
+const finti = (m, ...altri) => { const v = new Float32Array(1024); v[132] = logit(m); altri.forEach((p, i) => v[i] = logit(p)); return v; };
+const MUSIC = { b: 0, w: Array.from({ length: 1024 }, (_, i) => i === 132 ? 1 : 0) };
 const tono = secs => ({ sr: 16000, x: Float32Array.from({ length: secs * 16000 }, (_, i) => 0.1 * Math.sin(i / 5)) });
 
-test('i pesi hanno una riga di 521 numeri per genere', () => {
+test('i pesi hanno una riga di 1024 numeri per genere, e nessuno enorme', () => {
   assert.strictEqual(pesi.classi.length, pesi.ballo.length); assert.strictEqual(pesi.b.length, pesi.w.length);
-  for (const r of pesi.w) assert.strictEqual(r.length, 521);
+  for (const r of [...pesi.w, pesi.music.w]) { assert.strictEqual(r.length, 1024); assert.ok(r.every(v => Math.abs(v) < 10)); }
 });
 
 test('è musica solo se "Music" resta alta per qualche secondo', () => {
@@ -20,8 +24,8 @@ test('è musica solo se "Music" resta alta per qualche secondo', () => {
   for (let i = 0; i < 6; i++) r = M.push(punti(0.95));
   assert.ok(!r.isMusic); r = M.push(punti(0.95)); assert.ok(r.isMusic);
   assert.ok(Math.abs(Object.values(r.genres).reduce((a, b) => a + b, 0) - 1) < 1e-6);
-  for (let i = 0; i < 2; i++) r = M.push(punti(0)); assert.ok(r.isMusic, 'una pausa breve non basta a smettere');
-  for (let i = 0; i < 3; i++) r = M.push(punti(0)); assert.ok(!r.isMusic);
+  for (let i = 0; i < 2; i++) r = M.push(punti(0.001)); assert.ok(r.isMusic, 'una pausa breve non basta a smettere');
+  for (let i = 0; i < 3; i++) r = M.push(punti(0.001)); assert.ok(!r.isMusic);
 });
 
 test('Ears.hear: genere senza ritmo, cambio lento, e se YAMNet si ferma non resta appeso', async () => {
@@ -50,9 +54,9 @@ test('Ears.hear: dal club al funk basta un vantaggio piccolo, al contrario no', 
 });
 
 test('la scena entra solo con la classica che dura, ed esce piano', () => {
-  // un modello finto a due generi: la classe 0 di YAMNet vale "classica"
-  const w = k => Array.from({ length: 521 }, (_, i) => i === 0 ? k : 0), M = creaMente({ classi: ['classica', 'techno'], ballo: ['chill', 'elettronica'], b: [0, 0], w: [w(1), w(-1)] });
-  const p = c => { const s = punti(0.95); s[0] = c; return M.push(s).scene; }, out = [];
+  // un modello finto a due generi: il valore 0 di YAMNet vale "classica"
+  const w = k => Array.from({ length: 1024 }, (_, i) => i === 0 ? k : 0), M = creaMente({ music: MUSIC, classi: ['classica', 'techno'], ballo: ['chill', 'elettronica'], b: [0, 0], w: [w(1), w(-1)] });
+  const p = c => M.push(finti(0.95, c)).scene, out = [];
   for (let i = 0; i < 14; i++) out.push(p(0.99));
   assert.strictEqual(out[9], null); assert.strictEqual(out[13], 'teatro');
   for (let i = 0; i < 6; i++) out.push(p(0.001));
@@ -72,9 +76,9 @@ test('il metro distingue il 3/4 dal 4/4', () => {
 });
 
 test('la scena rap entra col rap che dura, regge i dubbi e lascia il posto alla classica', () => {
-  const w = (a, b) => Array.from({ length: 521 }, (_, i) => i === 0 ? a : i === 1 ? b : 0);
-  const M = creaMente({ classi: ['classica', 'hiphop', 'rock'], ballo: ['chill', 'hiphop', 'rock'], b: [0, 0, 0], w: [w(1, -1), w(-1, 1), w(0, 0)] });
-  const p = (n, c, h) => { let r; for (let i = 0; i < n; i++) { const s = punti(0.95); s[0] = c; s[1] = h; r = M.push(s).scene; } return r; };
+  const w = (a, b) => Array.from({ length: 1024 }, (_, i) => i === 0 ? a : i === 1 ? b : 0);
+  const M = creaMente({ music: MUSIC, classi: ['classica', 'hiphop', 'rock'], ballo: ['chill', 'hiphop', 'rock'], b: [0, 0, 0], w: [w(1, -1), w(-1, 1), w(0, 0)] });
+  const p = (n, c, h) => { let r; for (let i = 0; i < n; i++) r = M.push(finti(0.95, c, h)).scene; return r; };
   assert.strictEqual(p(9, 0.01, 0.99), null); assert.strictEqual(p(5, 0.01, 0.99), 'rap');
   assert.strictEqual(p(10, 0.5, 0.5), 'rap', 'un terzo di probabilità basta per restare');
   assert.strictEqual(p(5, 0.99, 0.01), 'rap', 'non cambia di colpo'); assert.strictEqual(p(14, 0.99, 0.01), 'teatro');

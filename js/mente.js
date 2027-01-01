@@ -1,34 +1,34 @@
 'use strict';
 // ---------------------------------------------------------------- "mente": è musica? di che genere?
-// Una volta al secondo YAMNet (js/yamnet-worker.js) ascolta l'ultimo secondo di suono. Qui si fa la media nel tempo e si
+// Una volta al secondo YAMNet (js/yamnet-worker.js) descrive l'ultimo secondo di suono con 1.024 valori. Qui si fa la media nel tempo e si
 // passa il risultato a Ears.hear(), che decide risveglio e genere. Ritmo, riff e drop restano a js/ears.js.
 // Se YAMNet non si carica (sito irraggiungibile, browser vecchio) Otto funziona come prima, solo col ritmo.
 // Soglie e pesi vengono da tools/bench/generi.
 function creaMente(pesi) {
-  const MUSIC = 132, SHORT = 5, LONG = 10;     // "Music" tra le classi; secondi per dire se è musica, e per il genere
+  const SHORT = 5, LONG = 10;                  // secondi per dire se è musica, e per il genere
   const ON = 0.5, OFF = 0.25, HOLD = 3;        // per svegliarsi: media sopra ON per 3 s di fila; per smettere: sotto OFF
   const CLASSIC = 0.4, STAY = 0.1, SCENE = 4;  // in teatro: "classica" sopra CLASSIC per 4 s di fila; si esce sotto STAY per 6 s (soglia_scena.py)
   const RAP = 0.4, RAP_STAY = 0.15;            // rap: stesso conto. Una soglia più alta ne perderebbe troppi (soglia_rap.py)
-  let logits = [], music = [], held = 0, isMusic = false, scene = null, wanted = null, sceneN = 0;
-  const logit = v => { const p = Math.min(0.9999, Math.max(1e-4, v)); return Math.log(p / (1 - p)); };
+  let last = [], music = [], held = 0, isMusic = false, scene = null, wanted = null, sceneN = 0;
+  const dot = (b, w, v) => { for (let i = 0; i < w.length; i++) b += w[i] * v[i]; return b; };
   return {
-    reset() { logits = []; music = []; held = 0; isMusic = false; scene = null; wanted = null; sceneN = 0; },
-    push(s) {
-      const L = new Float32Array(s.length); for (let i = 0; i < L.length; i++) L[i] = logit(s[i]);
-      logits.push(L); if (logits.length > LONG) logits.shift();
-      music.push(s[MUSIC]); if (music.length > SHORT) music.shift();
+    reset() { last = []; music = []; held = 0; isMusic = false; scene = null; wanted = null; sceneN = 0; },
+    push(v) {
+      last.push(v); if (last.length > LONG) last.shift();
+      music.push(1 / (1 + Math.exp(-dot(pesi.music.b, pesi.music.w, v)))); if (music.length > SHORT) music.shift();      // il punteggio "Music" di YAMNet, rifatto qui
       const m = music.reduce((a, b) => a + b, 0) / music.length;
       held = music.length === SHORT && m > ON ? held + 1 : 0;
       if (held >= HOLD) isMusic = true; else if (m < OFF) isMusic = false;
-      // regressione lineare multinomiale sulla media dei logit, poi i generi si sommano nei 6 modi di ballare
-      const z = pesi.b.map((b, c) => { const w = pesi.w[c]; let v = b; for (let i = 0; i < w.length; i++) { let a = 0; for (const l of logits) a += l[i]; v += w[i] * a / logits.length; } return v; });
+      // regressione lineare multinomiale sulla media dei valori, poi i generi si sommano nei 6 modi di ballare
+      const mean = new Float32Array(v.length); for (const l of last) for (let i = 0; i < mean.length; i++) mean[i] += l[i] / last.length;
+      const z = pesi.b.map((b, c) => dot(b, pesi.w[c], mean));
       const top = Math.max(...z), e = z.map(v => Math.exp(v - top)), sum = e.reduce((a, b) => a + b, 0), genres = {}, fine = {};
       e.forEach((v, c) => { genres[pesi.ballo[c]] = (genres[pesi.ballo[c]] || 0) + v / sum; fine[pesi.classi[c]] = v / sum; });
       const cl = fine.classica || 0, hh = genres.hiphop || 0, want = cl > CLASSIC ? 'teatro' : hh > RAP ? 'rap' : null;
       if (!scene && want !== wanted) { wanted = want; sceneN = 0; }
-      sceneN = isMusic && logits.length >= 8 && (scene ? (scene === 'rap' ? hh < RAP_STAY : cl < STAY) : want) ? sceneN + 1 : 0;
+      sceneN = isMusic && last.length >= 8 && (scene ? (scene === 'rap' ? hh < RAP_STAY : cl < STAY) : want) ? sceneN + 1 : 0;
       if (sceneN >= (scene ? 6 : SCENE)) { scene = scene ? null : want; wanted = null; sceneN = 0; }
-      return { scene, music: m, isMusic, genres, fine, n: logits.length };
+      return { scene, music: m, isMusic, genres, fine, n: last.length };
     },
   };
 }
@@ -86,7 +86,7 @@ const Mente = typeof Worker === 'undefined' || typeof Ears === 'undefined' ? nul
   function load() {
     if (worker) return;
     M.state = 'carica';
-    try { worker = new Worker('js/yamnet-worker.js?v=33', { type: 'module' }); } catch (e) { return fail(e.message); }
+    try { worker = new Worker('js/yamnet-worker.js?v=42', { type: 'module' }); } catch (e) { return fail(e.message); }
     worker.onerror = e => fail(e.message || 'worker non partito');
     worker.onmessage = ev => {
       const d = ev.data;
@@ -94,7 +94,7 @@ const Mente = typeof Worker === 'undefined' || typeof Ears === 'undefined' ? nul
       if (d.ready) { M.state = 'pronta'; return; }
       busy = false; M.ms = performance.now() - sent;
       if (skip) { skip = false; return; }       // era il suono di prima del silenzio
-      if (Ears.S.running) { Ears.hear(M.last = core.push(d.s)); valzer(); }
+      if (Ears.S.running) { Ears.hear(M.last = core.push(d.e)); valzer(); }
     };
   }
   function fail(why) {
