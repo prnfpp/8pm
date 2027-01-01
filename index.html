@@ -51,6 +51,23 @@
   #banner.count b { font-size:clamp(34px,9vw,90px); color:#ff6a3d; }
   #banner.show { animation:pop 2.4s steps(14) forwards; }
   @keyframes pop { 0%{opacity:0; transform:scale(.4)} 12%{opacity:1; transform:scale(1.12)} 20%{transform:scale(1)} 80%{opacity:1} 100%{opacity:0; transform:translateY(-12px)} }
+  /* che genere è? si apre toccando la scena: vale anche a schermo intero e nella cornice */
+  #genere { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(6px,2.2cqh,18px);
+    background:rgba(13,11,26,.88); padding:10px; text-align:center; cursor:default; }
+  #genere p { margin:0; font-size:clamp(12px,3.4cqh,22px); color:#d9d3ee; }
+  #genere .griglia { display:grid; grid-template-columns:repeat(4,1fr); gap:clamp(6px,2cqh,14px); width:min(100%,900px); }
+  #genere button { min-height:44px; padding:clamp(6px,3.4cqh,30px) 4px; font-size:clamp(11px,2.5cqw,22px); letter-spacing:0; }
+  #genere .ora { outline:3px solid #fff; }
+  #genere .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  #genere .row button { padding:8px 12px; font-size:clamp(11px,1.5cqw,15px); }
+  @media (max-width:700px) {
+    body:not(.cornice) #wrap:not(:fullscreen) > #genere { gap:5px; padding:4px; }
+    body:not(.cornice) #wrap:not(:fullscreen) > #genere p { font-size:11px; }
+    body:not(.cornice) #wrap:not(:fullscreen) > #genere .griglia { gap:5px; }
+    body:not(.cornice) #wrap:not(:fullscreen) > #genere button { min-height:40px; padding:2px; font-size:10px; }
+    body:not(.cornice) #wrap:not(:fullscreen) > #genere .row { gap:5px; }
+    body:not(.cornice) #wrap:not(:fullscreen) > #genere .row button { min-height:30px; padding:2px 6px; font-size:9px; }
+  }
   #hud { width:min(100%,960px); display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
   .stat { background:var(--panel); border:2px solid #2a2545; padding:8px 10px; min-width:0; }
   .lbl { display:block; font-size:11px; color:var(--dim); letter-spacing:2px; }
@@ -86,6 +103,7 @@
   <canvas id="game" width="320" height="180"></canvas>
   <img id="clockLogo" src="logo.svg" alt="" hidden>
   <div id="banner"></div>
+  <div id="genere" role="dialog" aria-label="Che genere è?" hidden></div>
   <div id="overlay">
     <h2><img src="logo.svg" alt="8PM"></h2>
     <p>Fai partire una canzone vicino al computer. Il personaggio viaggia per il mondo a tempo di musica: città, deserti, Luna, Marte, fondali… e quando sente un riff, un ritornello o un drop si mette a ballare.</p>
@@ -110,6 +128,7 @@
 </div>
 <div id="controls">
   <button id="btnMode" class="small">AUTO: OROLOGIO</button>
+  <button id="btnGenre" class="small">CHE GENERE È?</button>
   <button id="btnFull" class="secondary small">⛶ SCHERMO INTERO</button>
   <button id="btnDrop" class="secondary small">DROP!</button>
   <button id="btnCount" class="secondary small">4-3-2-1</button>
@@ -127,14 +146,14 @@
 </div>
 <div id="status">Premi “Avvia microfono” e fai partire la musica.</div>
 <pre id="dbg"></pre>
-<p class="hint">Tasti: <b>P</b> auto / palco / avventura / teatro / club / rap / orologio · <b>F</b> schermo intero · <b>Invio</b> drop manuale · <b>C</b> conto alla rovescia e drop · <b>spazio</b> balla · <b>N</b> nuovo personaggio · <b>V</b> cambia mondo · <b>1</b> questo è l'uno · <b>← →</b> ritardo dello schermo · <b>D</b> dati di analisi. Se Otto si muove dopo la musica, alza “Ritardo schermo” finché torna a tempo. Se la barra del microfono resta bassa, alza la sensibilità. Con le cuffie il microfono non sente la musica: usa le casse oppure “Audio del computer”.</p>
+<p class="hint">Tasti: <b>P</b> auto / palco / avventura / teatro / club / rap / orologio · <b>F</b> schermo intero · <b>Invio</b> drop manuale · <b>C</b> conto alla rovescia e drop · <b>spazio</b> balla · <b>N</b> nuovo personaggio · <b>V</b> cambia mondo · <b>G</b> che genere è? (o tocca la scena) · <b>1</b> questo è l'uno · <b>← →</b> ritardo dello schermo · <b>D</b> dati di analisi. Se Otto si muove dopo la musica, alza “Ritardo schermo” finché torna a tempo. Se la barra del microfono resta bassa, alza la sensibilità. Con le cuffie il microfono non sente la musica: usa le casse oppure “Audio del computer”.</p>
 
 <script src="js/util.js?v=38"></script>
 <script src="js/demo.js?v=38"></script>
 <script src="js/neuro.js?v=34"></script>
-<script src="js/ears.js?v=41"></script>
+<script src="js/ears.js?v=43"></script>
 <script src="js/generi-pesi.js?v=42"></script>
-<script src="js/mente.js?v=42"></script>
+<script src="js/mente.js?v=43"></script>
 <script src="js/character.js?v=34"></script>
 <script src="js/dances.js?v=34"></script>
 <script src="js/worlds.js?v=34"></script>
@@ -152,6 +171,7 @@
 <script src="js/rap-set.js?v=39"></script>
 <script src="js/rap.js?v=39"></script>
 <script>document.write('<script src="js/auto' + (/[?&]regia=vecchia\b/.test(location.search) ? '-vecchia' : '') + '.js?v=39"><\/script>');</script>
+<script src="js/correzioni.js?v=43"></script>
 <script src="js/cornice.js?v=38"></script>
 </body>
 </html>

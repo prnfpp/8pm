@@ -83,7 +83,10 @@ const Ears = (() => {
   function resetFeatures() { Object.assign(F, { sub: 0.35, high: 0.03, ff: 0.5, voc: 0.8, hatPB: 1, flat: 0.2, rate: 2, kickMax: 0.05, hitE: 0 }); }
   resetFeatures();
 
+  let manual = null;      // genere scelto a mano (js/correzioni.js): vale fino al silenzio o finché non lo si toglie
+  const SCENE_OF = { hiphop: 'rap', classica: 'teatro' };
   function resetSong() {
+    manual = null;
     S.bpm = 0; S.locked = false; S.musical = false; S.conf = 0; S.repStreak = 0; S.genre = null; S.music = null; S.isMusic = false; S.scene = null; S.waltz = false; heardAt = -99; S.building = false; S.breakdown = false; S.breakBeats = 0; S.refBass = 0; pendDrop = null;
     cand = 0; candN = 0; mConf = 0; mBeat = 0; disagree = 0; lastB = 0; steady = 0; beats = []; bars = []; filled = 0; loudTime = 0; genreLead = null;
     simM = 0.5; simV = 0.03; barOffset = 0; downAcc = [0, 0, 0, 0]; prevBeatT = 0; resetFeatures();
@@ -216,7 +219,7 @@ const Ears = (() => {
     lvl += (e[0] - lvl) * 0.05;
     const music = lvl > Math.max(GATE, QUIET * ref);
     ref = music ? ref + (e[0] - ref) * 0.001 : ref * 0.99996;
-    if (S.music != null && t - heardAt > 6) { S.music = null; S.isMusic = false; S.scene = null; S.waltz = false; genreLead = null; }   // YAMNet si è fermato: si torna al solo ritmo
+    if (S.music != null && t - heardAt > 6) { S.music = null; S.isMusic = false; if (!manual) S.scene = null; S.waltz = false; genreLead = null; }   // YAMNet si è fermato: si torna al solo ritmo
     if (S.mode === 'mic') autoGain();
     const nv = [0, 0, 0, 0, 0];
     for (let b = 0; b < 5; b++) { const c = Math.log1p(800 * e[b]); nv[b] = Math.max(0, c - prevC[b]); prevC[b] = c; }
@@ -623,7 +626,7 @@ const Ears = (() => {
     };
   }
   function genre() {
-    if (S.music != null || loudTime < 10 || !S.locked) return;    // con YAMNet il genere arriva da hear()
+    if (manual || S.music != null || loudTime < 10 || !S.locked) return;    // con YAMNet il genere arriva da hear()
     const s = scores(); S.scores = s;
     let best = null; for (const k in s) if (best == null || s[k] > s[best]) best = k;
     const tn = ctx.currentTime;
@@ -636,7 +639,8 @@ const Ears = (() => {
   function hear(d) {
     if (!ctx) return;
     const tn = ctx.currentTime, s = d.genres;
-    heardAt = tn; S.music = d.music; S.isMusic = d.isMusic; S.scene = d.scene || null; S.scores = s;
+    heardAt = tn; S.music = d.music; S.isMusic = d.isMusic; S.scene = manual ? SCENE_OF[manual] || null : d.scene || null; S.scores = s;
+    if (manual) return;
     if (!d.isMusic || d.n < 8) return;
     let best = null; for (const k in s) if (best == null || s[k] > s[best]) best = k;
     if (best !== genreLead) { genreLead = best; genreLeadSince = tn; }
@@ -644,6 +648,13 @@ const Ears = (() => {
     // italo e nu-disco partono spesso come elettronica: per uscire dal club verso il funk basta un vantaggio più piccolo
     const gap = S.genre === 'elettronica' && best === 'funk' ? 0.1 : 0.25;
     if (best !== S.genre && s[best] - s[S.genre] > gap && tn - genreLeadSince >= 8) setGenre(best);
+  }
+  // genere scelto da chi guarda: uno dei 6, o 'classica' (ballo lento, in teatro); null torna al giudizio di Otto
+  function force(g) {
+    if (!S.running) return false;
+    manual = g || null; S.scene = SCENE_OF[g] || null; genreLead = null;
+    if (g) setGenre(g === 'classica' ? 'chill' : g); else S.genre = null;
+    return true;
   }
   function setGenre(g) { S.genre = g; emit('genre', { genre: g }); }
 
@@ -671,6 +682,6 @@ const Ears = (() => {
   }
   function phase(t) { return S.locked ? clamp(1 - (next - t) / P, 0, 0.999) : 0; }
 
-  return { S, LOG, TUNE, on, hear, start, stop, tap, setSens, wake, tapOne, sync: x => { ext = x; }, now: () => ctx ? ctx.currentTime : 0, tick, vtime, phase, scores, debug: () => ({ auto, net: !!track, mq, downAcc, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
+  return { S, LOG, TUNE, on, hear, force, forced: () => manual, start, stop, tap, setSens, wake, tapOne, sync: x => { ext = x; }, now: () => ctx ? ctx.currentTime : 0, tick, vtime, phase, scores, debug: () => ({ auto, net: !!track, mq, downAcc, cand, candN, disagree, barOffset, simM, simV, F, rates, lastAc }) };
 })();
 window.Ears = Ears;

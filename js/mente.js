@@ -28,7 +28,7 @@ function creaMente(pesi) {
       if (!scene && want !== wanted) { wanted = want; sceneN = 0; }
       sceneN = isMusic && last.length >= 8 && (scene ? (scene === 'rap' ? hh < RAP_STAY : cl < STAY) : want) ? sceneN + 1 : 0;
       if (sceneN >= (scene ? 6 : SCENE)) { scene = scene ? null : want; wanted = null; sceneN = 0; }
-      return { scene, music: m, isMusic, genres, fine, n: last.length };
+      return { scene, music: m, isMusic, genres, fine, mean, n: last.length };
     },
   };
 }

@@ -57,6 +57,12 @@ La cornice funziona senza internet in due modi:
 
 Il tasto **D** mostra se YAMNet è pronta e quanto ci mette. Prove e numeri: [tools/bench/generi/README.md](tools/bench/generi/README.md).
 
+## Che genere è?
+
+Se Otto sbaglia genere, tocca la scena (o **CHE GENERE È?**, o il tasto **G**) e scegli quello giusto: la scena cambia subito. Scegliere quello che Otto ha già capito vale come conferma. La scelta dura fino al silenzio, a un cambio di tempo dopo i primi 30 s, o al massimo 6 minuti; **DECIDE OTTO** la toglie prima.
+
+Ogni scelta fatta col microfono o con l'audio del computer diventa un esempio per allenare Otto: genere sentito, genere giusto e i 1.024 valori di YAMNet, uno ogni 10 s per 2 minuti al massimo. Niente audio: restano numeri, nel browser, finché non premi **SCARICA LE CORREZIONI**. `node tools/bench/generi/correzioni.js <file.json>` dice quante volte Otto aveva ragione.
+
 ## Modalità
 
 - **Auto** (predefinita): pensata per DJ set e live. Orologio in silenzio, teatro con la classica, club con l'elettronica, video rap con il rap. All'inizio Otto è in avventura finché non trova tempo e riff, poi sale sul palco e ci resta per build-up, break e drop. Dopo 60 s, o quando cambia canzone, fa un'uscita intera: una volta un viaggio che arriva a destinazione, una volta una passeggiata con un amico. Se in viaggio arriva un drop, atterra subito sul palco nel mondo dove stava andando. `?regia=vecchia` riporta la regia di prima, per confrontarle.
@@ -85,6 +91,7 @@ Lo schermo resta acceso mentre 8PM ascolta, a schermo intero e nella cornice. Se
 | N | nuovo personaggio |
 | V | cambia mondo (nel video rap: videoclip nuovo) |
 | 1 | questo è l'"uno" della battuta |
+| G | che genere è? (anche toccando la scena) |
 | ← → | ritardo dello schermo, 10 ms alla volta |
 | D | dati dell'analisi audio |
 
@@ -93,6 +100,7 @@ Lo schermo resta acceso mentre 8PM ascolta, a schermo intero e nella cornice. Se
 - `logo.svg`, `js/logo.js`: logo fermo e logo animato, che si vede solo all'apertura.
 - `js/ears.js`: analisi audio (AudioWorklet a bande, tempo, battito, battute, riff, build-up, drop, genere di riserva).
 - `js/mente.js`, `js/yamnet-worker.js`, `js/generi-pesi.js`: è musica? di che genere? (YAMNet, medie nel tempo, pesi allenati).
+- `js/correzioni.js`: "Che genere è?": genere scelto a mano e raccolta delle correzioni.
 - `js/neuro.js`, `js/neuro.bin`: rete neurale per battito e "uno" (BeatNet, Heydari, Cwitkowitz e Duan, ISMIR 2021, licenza CC BY 4.0; pesi del modello 1 ridotti a 8 bit).
 - `js/midi.js`: clock MIDI.
 - `js/stage.js`: modalità palco.

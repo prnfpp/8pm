@@ -43,7 +43,7 @@ Quattro minuti per brano, demo sintetici, prima e dopo il cambio di regia.
 ## Come si prova
 
 - Sito: aggiungi `?minuto=5` all'indirizzo per far durare un minuto 5 secondi e vedere i cambi senza aspettare.
-- Cornice: `?cornice` mostra solo lo schermo, senza pulsanti e senza cursore, e accende l'ascolto da sola.
+- Cornice: `?cornice` mostra solo lo schermo, senza pulsanti e senza cursore, e accende l'ascolto da sola. Con uno schermo touch, un tocco sulla scena apre "Che genere è?" per correggere Otto.
 
 ## Hardware consigliato
 
