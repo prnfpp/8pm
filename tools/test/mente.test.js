@@ -83,3 +83,13 @@ test('la scena rap entra col rap che dura, regge i dubbi e lascia il posto alla 
   assert.strictEqual(p(10, 0.5, 0.5), 'rap', 'un terzo di probabilità basta per restare');
   assert.strictEqual(p(5, 0.99, 0.01), 'rap', 'non cambia di colpo'); assert.strictEqual(p(14, 0.99, 0.01), 'teatro');
 });
+
+test('Ears.force: il genere scelto a mano vince su YAMNet finché non lo si toglie', async () => {
+  let n = 0, visti = [];
+  await run(tono(40), { hook: e => { const t0 = e.tick; let last = 0;
+    e.tick = () => { t0(); n++; const s = Math.floor(n / 60); if (s === last) return; last = s;
+      e.hear({ music: 0.9, isMusic: s > 7, n: Math.min(10, s), scene: null, genres: { elettronica: 0.8, funk: 0.2 } });
+      if (s === 14) e.force('hiphop'); if (s === 20) e.force('classica'); if (s === 26) e.force(null);
+      if ([13, 19, 25, 27, 34].includes(s)) visti.push([e.S.genre, e.S.scene, e.forced()]); }; } });
+  assert.deepStrictEqual(visti, [['elettronica', null, null], ['hiphop', 'rap', 'hiphop'], ['chill', 'teatro', 'classica'], [null, null, null], ['elettronica', null, null]]);
+});
