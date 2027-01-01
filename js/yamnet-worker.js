@@ -1,5 +1,6 @@
-// YAMNet (Google, 521 classi di suoni) in un worker, così la grafica non perde fotogrammi.
-// Riceve { x, sr, k }: circa 1 s di suono, la sua frequenza e il guadagno per portarlo a -20 dBFS. Restituisce { s }: 521 punteggi.
+// YAMNet (Google) in un worker, così la grafica non perde fotogrammi.
+// Riceve { x, sr, k }: circa 1 s di suono, la sua frequenza e il guadagno per portarlo a -20 dBFS. Restituisce { e }: i 1.024 valori
+// che nel modello originale precedono i 521 punteggi (tools/bench/generi/modello.py): distinguono meglio i generi quando c'è gente che parla.
 // L'audio non esce mai dal dispositivo. Motore e modello stanno nella cartella yamnet/ del sito: internet non serve.
 const SR = 16000, WIN = 15600;
 const DIR = new URL('../yamnet', import.meta.url).href;
@@ -23,7 +24,7 @@ function resample(x, sr) {
 async function load() {
   const { AudioClassifier, FilesetResolver } = await import(DIR + '/audio_bundle.mjs');
   const files = await FilesetResolver.forAudioTasks(DIR + '/wasm', true);
-  const r = await fetch(DIR + '/yamnet.tflite'); if (!r.ok) throw new Error('modello: ' + r.status);
+  const r = await fetch(DIR + '/yamnet-1024.tflite'); if (!r.ok) throw new Error('modello: ' + r.status);
   net = await AudioClassifier.createFromOptions(files, { baseOptions: { modelAssetBuffer: new Uint8Array(await r.arrayBuffer()) }, maxResults: -1 });
   net.classify(new Float32Array(WIN), SR);     // il primo giro è il più lento: si fa a vuoto
 }
@@ -34,8 +35,8 @@ onmessage = ev => {
   const { x, sr, k } = ev.data, y = resample(x, sr);
   for (let i = 0; i < WIN; i++) y[i] = Math.max(-1, Math.min(1, y[i] * k));
   try {
-    const s = new Float32Array(521);
-    for (const c of net.classify(y, SR)[0].classifications[0].categories) s[c.index] = c.score;
-    postMessage({ s }, [s.buffer]);
+    const e = new Float32Array(1024);
+    for (const c of net.classify(y, SR)[0].classifications[0].categories) e[c.index] = c.score;
+    postMessage({ e }, [e.buffer]);
   } catch (e) { postMessage({ error: String(e && e.message || e) }); }
 };

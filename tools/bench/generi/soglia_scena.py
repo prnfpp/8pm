@@ -10,19 +10,19 @@ for n in ('mic', 'brusio6'):
     R = {}
     for r in ('', 'fma_'):
         z = C(r + n)
-        for j, s in enumerate(z.S):
+        for j, s in enumerate(z.E):
             if z.cl[j] not in FINI or len(s) < 20: continue
-            L = np.cumsum(np.r_[np.zeros((1, 521)), lg(s)], 0); X = np.array([(L[t + 1] - L[max(0, t - 9)]) / min(10, t + 1) for t in range(7, len(s))]); m = Mo[int(z.gr[j]) % 5]
+            L = np.cumsum(np.r_[np.zeros((1, 1024)), s], 0); X = np.array([(L[t + 1] - L[max(0, t - 9)]) / min(10, t + 1) for t in range(7, len(s))]); m = Mo[int(z.gr[j]) % 5]
             R.setdefault((z.dati[j], z.cl[j]), []).append(m.predict_proba(X)[:, list(m.classes_).index('classica')])
     for so in (.4, .5, .6, .7):
         for hold in (4,):
             o = {k: 100 * np.mean([any((p[i:i + hold] > so).all() for i in range(len(p) - hold + 1)) for p in v]) for k, v in R.items()}
             print(n, so, hold, ' '.join(f"{d[0]}:{c} {o[(d, c)]:.0f}" for c in GR for d in ('gtzan', 'ball', 'fma') if (d, c) in o))
 # Uscita: chi è entrato (0.4 per 4 s) quanto spesso esce prima della fine, e in quanti secondi esce se dopo la classica parte altro
-z = C('fma_mic'); ck = [j for j in range(len(z.S)) if z.cl[j] in ('classical', 'valzer') and len(z.S[j]) >= 25]; al = [j for j in range(len(z.S)) if z.cl[j] in ('techno', 'rock', 'pop', 'hiphop', 'jazz', 'folk') and len(z.S[j]) >= 25]
-b = C('mic'); wz = [(b.S[j], int(b.gr[j]) % 5) for j in range(len(b.S)) if b.cl[j] in ('Waltz', 'VienneseWaltz', 'classical') and len(b.S[j]) >= 25]
+z = C('fma_mic'); ck = [j for j in range(len(z.E)) if z.cl[j] in ('classical', 'valzer') and len(z.E[j]) >= 25]; al = [j for j in range(len(z.E)) if z.cl[j] in ('techno', 'rock', 'pop', 'hiphop', 'jazz', 'folk') and len(z.E[j]) >= 25]
+b = C('mic'); wz = [(b.E[j], int(b.gr[j]) % 5) for j in range(len(b.E)) if b.cl[j] in ('Waltz', 'VienneseWaltz', 'classical') and len(b.E[j]) >= 25]
 def corso(s, m):
-    L = np.cumsum(np.r_[np.zeros((1, 521)), lg(s)], 0); return m.predict_proba(np.array([(L[t + 1] - L[max(0, t - 9)]) / min(10, t + 1) for t in range(7, len(s))]))[:, list(m.classes_).index('classica')]
+    L = np.cumsum(np.r_[np.zeros((1, 1024)), s], 0); return m.predict_proba(np.array([(L[t + 1] - L[max(0, t - 9)]) / min(10, t + 1) for t in range(7, len(s))]))[:, list(m.classes_).index('classica')]
 def vita(p, stay, hold):
     on = None; n = 0
     for i, v in enumerate(p):
@@ -30,7 +30,7 @@ def vita(p, stay, hold):
         if on is None and n >= 4: on = i; n = 0
         elif on is not None and n >= hold: return on, i
     return on, None
-CC = [corso(s, Mo[k]) for s, k in wz + [(z.S[j], int(z.gr[j]) % 5) for j in ck]]; J = [corso(np.concatenate([z.S[ck[i % len(ck)]][:25], z.S[j][:25]]), Mo[int(z.gr[j]) % 5]) for i, j in enumerate(al)]
+CC = [corso(s, Mo[k]) for s, k in wz + [(z.E[j], int(z.gr[j]) % 5) for j in ck]]; J = [corso(np.concatenate([z.E[ck[i % len(ck)]][:25], z.E[j][:25]]), Mo[int(z.gr[j]) % 5]) for i, j in enumerate(al)]
 for stay in (.2, .1, .05):
     for hold in (6, 8):
         a = [vita(p, stay, hold) for p in CC]; a = [x for x in a if x[0] is not None]; q = [vita(p, stay, hold) for p in J]; q = [x[1] - 18 if x[1] is not None else 99 for x in q if x[0] is not None and x[0] < 18 and (x[1] is None or x[1] >= 18)]

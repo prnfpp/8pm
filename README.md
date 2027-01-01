@@ -102,7 +102,7 @@ Lo schermo resta acceso mentre 8PM ascolta, a schermo intero e nella cornice. Se
 - `js/rap.js`, `js/rap-set.js`: il video rap: regia dei videoclip, inquadrature, busti e camera a mano; gli 11 set più la sala riunioni.
 - `js/auto.js`: regia automatica tra orologio, avventura, palco, teatro, club e rap.
 - `js/cornice.js`, `sw.js`: modalità cornice (`?cornice`): solo schermo, ascolto automatico, sito in cache per l'uso senza rete.
-- `yamnet/`: motore MediaPipe Tasks Audio 1.5.0 e modello YAMNet, di Google (licenza Apache 2.0).
+- `yamnet/`: motore MediaPipe Tasks Audio 1.5.0 e modello YAMNet, di Google (licenza Apache 2.0). Il modello è modificato: senza l'ultimo strato, dà i 1.024 valori interni (`tools/bench/generi/modello.py`; l'originale è nella stessa cartella).
 - `js/director.js`, `js/game.js`: regia e motore dell'avventura.
 - `js/cielo.js`: il cielo dei mondi in base all'ora vera.
 - `js/worlds.js`, `js/vehicles.js`, `js/events.js`: mondi, mezzi ed eventi.

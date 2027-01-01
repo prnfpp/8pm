@@ -15,9 +15,9 @@ for k in range(5):
     H, N = [], []
     for r in ('', 'fma_'):
         z = C(r + 'mic')
-        for j, s in enumerate(z.S):
+        for j, s in enumerate(z.E):
             if int(z.gr[j]) % 5 != k or len(s) < 14 or z.cl[j] in ('parlato', 'continuo', 'pause', 'brusio4', 'brusio8', 'rumore'): continue
-            L = lg(s); P = f(L); R.append((z.dati[j], z.cl[j], P)); (H if z.cl[j] == 'hiphop' else N).append((L, P))
+            L = s; P = f(L); R.append((z.dati[j], z.cl[j], P)); (H if z.cl[j] == 'hiphop' else N).append((L, P))
     for L, P in H:
         i = primo(P[:, 1] > .4, 4)
         if i is None: continue
